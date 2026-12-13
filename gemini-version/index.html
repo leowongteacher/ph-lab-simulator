@@ -1,0 +1,3831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Measuring pH — F.2 Science Virtual Lab</title>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS & BASE RESET (Zero external dependencies)
+       All readable fonts >= 16px, min-width 768px supported cleanly
+       ============================================================ */
+    :root {
+      --bg-app: #eef2f7;
+      --bg-panel: #ffffff;
+      --bg-bench: #e2e8f0;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --success-border: #86efac;
+      --error: #b91c1c;
+      --error-bg: #fee2e2;
+      --error-border: #fca5a5;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.12);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-width: 768px;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    /* ============================================================
+       TOP SAFETY BANNER + AVATAR & DRAGGABLE GOGGLES
+       ============================================================ */
+    .top-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      z-index: 40;
+    }
+
+    .banner-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .app-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      color: #f8fafc;
+      margin: 0;
+    }
+
+    .safety-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #fef3c7;
+      color: #78350f;
+      border: 2px solid #f59e0b;
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .goggles-station {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 6px 14px;
+      position: relative;
+    }
+
+    .goggles-status-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 170px;
+    }
+
+    .goggles-badge {
+      font-size: 16px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.25s, color 0.25s, transform 0.25s;
+    }
+
+    .goggles-badge.off {
+      background: var(--error-bg);
+      color: var(--error);
+      border: 2px solid var(--error-border);
+    }
+
+    .goggles-badge.on {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 2px solid var(--success-border);
+    }
+
+    .goggles-hint {
+      font-size: 16px;
+      color: #cbd5e1;
+    }
+
+    .goggles-drag-tray {
+      width: 92px;
+      height: 62px;
+      border: 2px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: rgba(15, 23, 42, 0.35);
+    }
+
+    #draggable-goggles {
+      position: relative;
+      width: 82px;
+      height: 44px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      z-index: 120;
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+    }
+
+    #draggable-goggles.dragging {
+      cursor: grabbing;
+      z-index: 9999;
+    }
+
+    #draggable-goggles.worn {
+      display: none;
+    }
+
+    .avatar-box {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      border: 3px solid #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .avatar-box.goggles-glow {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.45);
+      animation: avatarGlow 0.9s ease-out;
+    }
+
+    @keyframes avatarGlow {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.8); }
+      45% { transform: scale(1.1); box-shadow: 0 0 0 12px rgba(34, 197, 94, 0.45); }
+      100% { transform: scale(1); box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25); }
+    }
+
+    /* ============================================================
+       TAB BAR & METRICS
+       ============================================================ */
+    .tab-bar {
+      background: #ffffff;
+      border-bottom: 2px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .tabs-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover {
+      background: #eff6ff;
+      border-color: var(--primary);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary-dark);
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+    }
+
+    .metrics-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .metric-pill {
+      font-size: 16px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+
+    .metric-pill.good { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+    .metric-pill.err { background: var(--error-bg); color: var(--error); border-color: var(--error-border); }
+
+    /* ============================================================
+       MAIN WORKSPACE GRID (Responsive >= 768px, Permanent pH Chart)
+       ============================================================ */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 14px;
+      padding: 14px 16px 20px;
+      max-width: 1520px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    @media (max-width: 1100px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 10px;
+        padding: 10px;
+      }
+    }
+
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* SVG Lab Stage */
+    .lab-stage-card {
+      background: var(--bg-panel);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #lab-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      user-select: none;
+      background: #f8fafc;
+    }
+
+    /* Locked overlay when safety goggles are NOT on */
+    .lab-lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      cursor: not-allowed;
+      transition: opacity 0.3s;
+    }
+
+    .lab-lock-overlay.hidden {
+      display: none;
+    }
+
+    .lock-card {
+      background: #ffffff;
+      border: 3px solid var(--error);
+      border-radius: 14px;
+      padding: 20px 28px;
+      max-width: 440px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    .lock-card h3 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      color: var(--error);
+    }
+
+    .lock-card p {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text-main);
+    }
+
+    .lock-card.shake {
+      animation: uiShake 0.45s ease-in-out;
+    }
+
+    /* ============================================================
+       RIGHT SIDEBAR (Steps, Feedback, Permanent pH Colour Chart)
+       ============================================================ */
+    .right-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: sticky;
+      top: 10px;
+    }
+
+    .panel-card {
+      background: var(--bg-panel);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-title {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Feedback Box */
+    .feedback-box {
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 16px;
+      font-weight: 600;
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      color: var(--text-main);
+      min-height: 70px;
+      transition: background 0.25s, border-color 0.25s;
+    }
+
+    .feedback-box.ok {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: #14532d;
+    }
+
+    .feedback-box.err {
+      background: var(--error-bg);
+      border-color: var(--error);
+      color: #7f1d1d;
+    }
+
+    .feedback-box.info {
+      background: #eff6ff;
+      border-color: #60a5fa;
+      color: #1e3a8a;
+    }
+
+    /* Checklist Steps */
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 16px;
+      color: var(--text-main);
+      transition: background 0.25s, border-color 0.25s;
+    }
+
+    .step-item.done {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: #14532d;
+    }
+
+    .step-item.pop {
+      animation: stepPop 0.45s ease-out;
+    }
+
+    @keyframes stepPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    .step-check {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      background: #ffffff;
+      color: transparent;
+      margin-top: 1px;
+    }
+
+    .step-item.done .step-check {
+      background: var(--success);
+      border-color: var(--success);
+      color: #ffffff;
+    }
+
+    .step-progress-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      background: #e0f2fe;
+      color: #0369a1;
+      vertical-align: middle;
+    }
+
+    .step-item.done .step-progress-badge {
+      background: #bbf7d0;
+      color: #14532d;
+    }
+
+    /* Permanent pH Colour Chart */
+    .ph-chart-panel {
+      border-color: #94a3b8;
+    }
+
+    .ph-chart-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      padding: 4px 6px;
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+
+    .ph-chart-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ph-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 1fr 74px;
+      align-items: center;
+      gap: 6px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .ph-row-header {
+      font-size: 16px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      margin-bottom: 2px;
+    }
+
+    .ph-swatch {
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(15, 23, 42, 0.25);
+    }
+
+    .ph-cat-tag {
+      font-size: 16px;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .cat-acid { color: #b91c1c; }
+    .cat-neutral { color: #15803d; }
+    .cat-alkali { color: #4338ca; }
+
+    /* ============================================================
+       RESULTS TABLE & ASSESSMENT SECTION
+       ============================================================ */
+    .results-card {
+      background: var(--bg-panel);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .results-inline-msg {
+      margin: 6px 0 8px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      display: none;
+    }
+
+    .results-inline-msg.show { display: block; }
+    .results-inline-msg.ok { background: var(--success-bg); color: #14532d; border: 2px solid var(--success-border); }
+    .results-inline-msg.err { background: var(--error-bg); color: #7f1d1d; border: 2px solid var(--error-border); }
+
+    .field-error {
+      border-color: var(--error) !important;
+      background: #fff1f2 !important;
+      animation: uiShake 0.4s ease-in-out;
+    }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 16px;
+    }
+
+    .results-table th, .results-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .results-table th {
+      background: #f1f5f9;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .results-table tr.recorded {
+      background: #f0fdf4;
+    }
+
+    .form-select, .form-input {
+      font-family: inherit;
+      font-size: 16px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-main);
+      width: 100%;
+      min-width: 105px;
+    }
+
+    .form-select:disabled, .form-input:disabled {
+      background: #e2e8f0;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.2s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #ffffff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #ffffff; }
+    .btn-danger { background: #dc2626; color: #ffffff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-outline { background: #ffffff; color: var(--text-main); border: 2px solid var(--border-strong); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Quiz & Comparison Card */
+    .assessment-card {
+      background: #ffffff;
+      border: 3px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-md);
+      display: none;
+    }
+
+    .assessment-card.visible {
+      display: block;
+    }
+
+    .summary-banner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #eff6ff;
+      border: 2px solid #93c5fd;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .quiz-item {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+    }
+
+    .quiz-q {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 10px;
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quiz-opt-btn {
+      text-align: left;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .quiz-opt-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
+    .quiz-opt-btn.correct {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: #14532d;
+    }
+
+    .quiz-opt-btn.wrong {
+      background: var(--error-bg);
+      border-color: var(--error);
+      color: #7f1d1d;
+    }
+
+    .quiz-explain {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .quiz-explain.show { display: block; }
+    .quiz-explain.ok { background: var(--success-bg); color: #14532d; }
+    .quiz-explain.err { background: var(--error-bg); color: #7f1d1d; }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+
+    .compare-table th, .compare-table td {
+      border: 1px solid var(--border-strong);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .compare-table th {
+      background: #1e293b;
+      color: #ffffff;
+    }
+
+    /* Footer */
+    .bottom-footer {
+      max-width: 1520px;
+      margin: 0 auto 24px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* ============================================================
+       SVG ANIMATIONS & INTERACTIVE STATES
+       ============================================================ */
+    .draggable {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .draggable.dragging {
+      cursor: grabbing;
+    }
+
+    @keyframes uiShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .svg-flash-ok {
+      filter: drop-shadow(0 0 10px #22c55e) drop-shadow(0 0 4px #16a34a);
+    }
+
+    .svg-flash-err {
+      filter: drop-shadow(0 0 10px #ef4444) drop-shadow(0 0 4px #dc2626);
+    }
+
+    .tile-highlight {
+      stroke: #0284c7 !important;
+      stroke-width: 5 !important;
+      filter: drop-shadow(0 0 8px rgba(2, 132, 199, 0.55));
+    }
+
+    @keyframes waterFlow {
+      0% { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: -28; }
+    }
+
+    .water-stream-line {
+      stroke-dasharray: 10 4;
+      animation: waterFlow 0.35s linear infinite;
+    }
+
+    @keyframes splashPulse {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(1.35); opacity: 0; }
+    }
+
+    .splash-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: splashPulse 0.45s ease-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================================================
+       TOP SAFETY BANNER + PERSON AVATAR & DRAGGABLE SAFETY GOGGLES
+       ============================================================ -->
+  <header class="top-header">
+    <div class="banner-left">
+      <h1 class="app-title">F.2 Science Lab: Measuring pH with Different Apparatus</h1>
+      <div class="safety-banner" role="status">
+        <span>&#9888;</span>
+        <span>Wear a lab coat and safety goggles.</span>
+      </div>
+    </div>
+
+    <div class="goggles-station" id="goggles-station">
+      <div class="goggles-status-col">
+        <div id="goggles-badge" class="goggles-badge off">Put on safety goggles first.</div>
+        <div id="goggles-hint" class="goggles-hint">Drag goggles onto the head &rarr;</div>
+      </div>
+
+      <!-- Draggable Safety Goggles (SVG) -->
+      <div class="goggles-drag-tray" id="goggles-tray" title="Drag safety goggles onto the student's head">
+        <svg id="draggable-goggles" viewBox="0 0 90 46" aria-label="Safety goggles">
+          <!-- Strap ends -->
+          <path d="M4,20 L14,20 M76,20 L86,20" stroke="#1e293b" stroke-width="5" stroke-linecap="round" />
+          <!-- Outer transparent frame -->
+          <rect x="12" y="7" width="66" height="32" rx="12" fill="#e0f2fe" fill-opacity="0.88" stroke="#0284c7" stroke-width="3.5" />
+          <!-- Nose bridge cutout -->
+          <path d="M38,39 Q45,27 52,39" fill="#0f172a" stroke="#0284c7" stroke-width="2.5" />
+          <!-- Lens highlights -->
+          <path d="M21,15 L30,15 L25,25" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round" />
+          <path d="M55,15 L64,15 L59,25" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <!-- Fixed Person Logo (SVG: Head + Lab Coat Body) -->
+      <div class="avatar-box" id="avatar-head-target" aria-label="Student avatar">
+        <svg viewBox="0 0 80 80" width="74" height="74">
+          <!-- Lab coat & shoulders -->
+          <path d="M12,80 C14,58 26,53 40,53 C54,53 66,58 68,80 Z" fill="#ffffff" stroke="#334155" stroke-width="2.5" />
+          <!-- Collar & tie/shirt -->
+          <polygon points="33,53 40,68 47,53" fill="#3b82f6" />
+          <path d="M33,53 L28,63 L36,66" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" />
+          <path d="M47,53 L52,63 L44,66" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" />
+          <!-- Neck -->
+          <rect x="35" y="45" width="10" height="10" rx="3" fill="#fde68a" />
+          <!-- Head -->
+          <circle cx="40" cy="32" r="17" fill="#fde68a" stroke="#92400e" stroke-width="1.8" />
+          <!-- Hair -->
+          <path d="M23,29 C23,16 32,12 40,12 C49,12 57,16 57,29 C53,22 46,20 40,20 C34,20 27,22 23,29 Z" fill="#1e293b" />
+          <!-- Eyes -->
+          <circle cx="34" cy="32" r="2.3" fill="#0f172a" />
+          <circle cx="46" cy="32" r="2.3" fill="#0f172a" />
+          <!-- Smile -->
+          <path d="M34,40 Q40,45 46,40" fill="none" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
+          <!-- Worn Safety Goggles (hidden until dragged onto head) -->
+          <g id="avatar-worn-goggles" style="display:none;">
+            <path d="M22,31 L26,31 M54,31 L58,31" stroke="#0f172a" stroke-width="3" />
+            <rect x="25" y="25" width="30" height="13" rx="5" fill="#bae6fd" fill-opacity="0.72" stroke="#0284c7" stroke-width="2.2" />
+            <path d="M37,38 Q40,33 43,38" fill="#fde68a" stroke="#0284c7" stroke-width="1.6" />
+            <line x1="29" y1="28" x2="33" y2="33" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="46" y1="28" x2="50" y2="33" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+          </g>
+        </svg>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       NAVIGATION TABS & LIVE ACCURACY METRICS
+       ============================================================ -->
+  <nav class="tab-bar" aria-label="Experiment Apparatus Tabs">
+    <div class="tabs-group" role="tablist">
+      <button class="tab-btn active" data-tab="ui" role="tab" aria-selected="true">1. Universal Indicator</button>
+      <button class="tab-btn" data-tab="paper" role="tab" aria-selected="false">2. pH Paper</button>
+      <button class="tab-btn" data-tab="meter" role="tab" aria-selected="false">3. pH Meter</button>
+    </div>
+    <div class="metrics-group">
+      <div class="metric-pill good" id="accuracy-pill">Step accuracy: 100%</div>
+      <div class="metric-pill err" id="errors-pill">Errors: 0</div>
+      <button class="btn btn-outline" id="toggle-quiz-btn" style="display:none;">Show Quiz &amp; Comparison</button>
+    </div>
+  </nav>
+
+  <!-- ============================================================
+       MAIN WORKSPACE (LEFT: SVG BENCH + RESULTS | RIGHT: STEPS + CHART)
+       ============================================================ -->
+  <main class="main-grid">
+    <div class="left-column">
+      <!-- Interactive SVG Lab Bench (Unified coordinate space: Shelf + Bench) -->
+      <section class="lab-stage-card" aria-label="Interactive Lab Bench">
+        <div id="lab-lock-overlay" class="lab-lock-overlay">
+          <div class="lock-card" id="lock-card">
+            <h3>Put on safety goggles first.</h3>
+            <p>Drag the safety goggles at the top-right corner onto the student's head to unlock the apparatus.</p>
+          </div>
+        </div>
+
+        <svg id="lab-svg" viewBox="0 0 880 650" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="benchGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f1f5f9" />
+              <stop offset="100%" stop-color="#dbe4ef" />
+            </linearGradient>
+            <linearGradient id="shelfGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#e2e8f0" />
+              <stop offset="100%" stop-color="#cbd5e1" />
+            </linearGradient>
+            <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+              <stop offset="25%" stop-color="#e0f2fe" stop-opacity="0.22" />
+              <stop offset="80%" stop-color="#bae6fd" stop-opacity="0.2" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.65" />
+            </linearGradient>
+            <linearGradient id="metalGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f8fafc" />
+              <stop offset="45%" stop-color="#94a3b8" />
+              <stop offset="100%" stop-color="#475569" />
+            </linearGradient>
+            <linearGradient id="amberBottle" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#b45309" />
+              <stop offset="50%" stop-color="#d97706" />
+              <stop offset="100%" stop-color="#92400e" />
+            </linearGradient>
+            <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.18" />
+            </filter>
+          </defs>
+
+          <!-- Background Layers -->
+          <g id="bg-layer">
+            <!-- Left Substance Shelf -->
+            <rect x="0" y="0" width="248" height="650" fill="url(#shelfGrad)" />
+            <line x1="248" y1="0" x2="248" y2="650" stroke="#94a3b8" stroke-width="3" />
+            <rect x="10" y="8" width="228" height="34" rx="8" fill="#1e293b" />
+            <text x="124" y="31" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800">Substance Shelf</text>
+
+            <!-- Lab Bench Surface -->
+            <rect x="249" y="0" width="631" height="650" fill="url(#benchGrad)" />
+            <!-- Subtle bench tabletop line -->
+            <rect x="249" y="618" width="631" height="32" fill="#94a3b8" opacity="0.35" />
+            <text x="266" y="30" fill="#334155" font-size="18" font-weight="800" id="bench-title">Lab Bench — Drag apparatus to perform steps</text>
+          </g>
+
+          <!-- Fixed Shelf Reagent Bottles Layer -->
+          <g id="shelf-layer"></g>
+
+          <!-- Fixed Bench Apparatus Layer (Tap+Sink, Waste Beaker, Rack/SpotPlate/Beakers/Meter Unit) -->
+          <g id="static-apparatus-layer"></g>
+
+          <!-- Draggable Apparatus Layer (White Tile, Tubes, Dropper, Indicator Bottle, Forceps, Probe) -->
+          <g id="draggable-layer"></g>
+
+          <!-- Foreground Effects Layer (Droplets, Water Stream, Floating Badges) -->
+          <g id="fx-layer" pointer-events="none"></g>
+        </svg>
+      </section>
+
+      <!-- Results Recording Table -->
+      <section class="results-card" aria-label="Results Recording Table">
+        <div class="panel-title">
+          <span>Results Table — <span id="results-tab-label">Universal Indicator</span></span>
+          <span style="font-size:16px; font-weight:600; color:#475569;" id="results-progress">0 / 5 recorded</span>
+        </div>
+        <div id="results-inline-msg" class="results-inline-msg" role="status"></div>
+        <div style="overflow-x:auto;">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Substance</th>
+                <th id="col-obs-header">Observed Colour</th>
+                <th>pH Value</th>
+                <th>Acidic / Neutral / Alkaline</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Post-Lab Assessment: Step Accuracy, 3 MCQs & Comparison Table -->
+      <section class="assessment-card" id="assessment-card" aria-label="Quiz and Apparatus Comparison">
+        <h2 class="panel-title" style="font-size:21px; color:#1d4ed8;">Experiment Complete! Review &amp; Quiz</h2>
+        <div class="summary-banner" id="summary-banner"></div>
+
+        <h3 style="margin:0 0 10px; font-size:19px;">Quick Check Questions (3 MCQs)</h3>
+        <div id="quiz-container"></div>
+        <div id="quiz-score-box" class="summary-banner" style="display:none; background:#dcfce7; border-color:#86efac; color:#14532d;"></div>
+
+        <h3 style="margin:18px 0 6px; font-size:19px;">Compare the three apparatus</h3>
+        <div style="overflow-x:auto;">
+          <table class="compare-table" id="compare-table"></table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         RIGHT SIDEBAR: FEEDBACK, STEPS CHECKLIST, PERMANENT pH CHART
+         ============================================================ -->
+    <aside class="right-sidebar">
+      <!-- Feedback Message Box -->
+      <div class="panel-card">
+        <div class="panel-title">Lab Feedback</div>
+        <div id="feedback-box" class="feedback-box info">
+          Put on your safety goggles first by dragging them onto the student's head at the top right.
+        </div>
+      </div>
+
+      <!-- Procedure Checklist (Auto-checked by real actions only) -->
+      <div class="panel-card">
+        <div class="panel-title">Procedure Steps</div>
+        <ol class="step-list" id="step-list"></ol>
+      </div>
+
+      <!-- Permanent pH Colour Chart (Always visible from start to finish) -->
+      <div class="panel-card ph-chart-panel" aria-label="Permanent pH Colour Chart">
+        <div class="panel-title">pH Colour Chart</div>
+        <div class="ph-chart-legend">
+          <span class="cat-acid">&lt;7 Acidic</span>
+          <span class="cat-neutral">=7 Neutral</span>
+          <span class="cat-alkali">&gt;7 Alkaline</span>
+        </div>
+        <div class="ph-chart-grid" id="ph-chart-grid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom Restart Controls -->
+  <footer class="bottom-footer">
+    <div style="font-size:16px; color:#475569; font-weight:600;">
+      Tip: Drag apparatus freely anywhere on the bench. Always rinse the dropper or probe at the distilled water tap before switching solutions.
+    </div>
+    <button class="btn btn-danger" id="restart-btn" style="padding:10px 22px; font-size:17px;">Restart</button>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ============================================================
+         1. CONFIG — Teachers can edit this single object to customise
+            substances, pH values, colour charts, targets, steps & quiz
+         ============================================================ */
+      const CONFIG = {
+        // Five test solutions shared across all three tabs
+        substances: [
+          {
+            id: 'hcl',
+            code: 'A',
+            wellNum: 1,
+            name: 'HCl (dilute)',
+            labelLines: ['HCl', '(dilute)'],
+            pH: 1.0,
+            hazard: 'Corrosive / Irritant',
+            hazardSymbol: '!',
+            liquidBaseColor: '#93c5fd',
+            uiColourName: 'Red',
+            paperColourName: 'Red'
+          },
+          {
+            id: 'lemon',
+            code: 'B',
+            wellNum: 2,
+            name: 'Lemon juice',
+            labelLines: ['Lemon', 'juice'],
+            pH: 2.5,
+            hazard: '',
+            hazardSymbol: '',
+            liquidBaseColor: '#fde047',
+            uiColourName: 'Red-Orange',
+            paperColourName: 'Orange-Red'
+          },
+          {
+            id: 'ethanoic',
+            code: 'C',
+            wellNum: 3,
+            name: 'Ethanoic acid (dilute)',
+            labelLines: ['Ethanoic acid', '(dilute)'],
+            pH: 3.0,
+            hazard: 'Irritant',
+            hazardSymbol: '!',
+            liquidBaseColor: '#a5b4fc',
+            uiColourName: 'Orange',
+            paperColourName: 'Orange'
+          },
+          {
+            id: 'water',
+            code: 'D',
+            wellNum: 4,
+            name: 'Distilled water',
+            labelLines: ['Distilled', 'water'],
+            pH: 7.0,
+            hazard: '',
+            hazardSymbol: '',
+            liquidBaseColor: '#7dd3fc',
+            uiColourName: 'Green',
+            paperColourName: 'Olive-Green'
+          },
+          {
+            id: 'cleaner',
+            code: 'E',
+            wellNum: 5,
+            name: 'Glass cleaner',
+            labelLines: ['Glass', 'cleaner'],
+            pH: 10.5,
+            hazard: 'Irritant',
+            hazardSymbol: '!',
+            liquidBaseColor: '#5eead4',
+            uiColourName: 'Blue',
+            paperColourName: 'Dark Blue'
+          }
+        ],
+
+        // Universal Indicator colour scale (pH 1 to 14)
+        uiColorScale: {
+          1: '#dc2626',  // Red
+          2: '#ef4444',  // Red-orange
+          3: '#f97316',  // Orange
+          4: '#fb923c',  // Light orange
+          5: '#facc15',  // Yellow
+          6: '#a3e635',  // Yellow-green
+          7: '#16a34a',  // Green (Neutral)
+          8: '#0d9488',  // Blue-green
+          9: '#0284c7',  // Light blue
+          10: '#2563eb', // Blue
+          11: '#4338ca', // Indigo
+          12: '#6d28d9', // Violet
+          13: '#7e22ce', // Deep purple
+          14: '#581c87'  // Dark violet
+        },
+
+        // pH Paper colour scale (slightly different paper dye spectrum, pH 1 to 14)
+        paperColorScale: {
+          1: '#b91c1c',  // Deep red
+          2: '#e11d48',  // Crimson-orange
+          3: '#ea580c',  // Warm orange
+          4: '#f59e0b',  // Amber
+          5: '#eab308',  // Mustard yellow
+          6: '#84cc16',  // Yellow-olive
+          7: '#4d7c0f',  // Olive-green
+          8: '#0f766e',  // Teal
+          9: '#0369a1',  // Steel blue
+          10: '#1d4ed8', // Deep blue
+          11: '#3730a3', // Navy-indigo
+          12: '#5b21b6', // Dark indigo
+          13: '#6b21a8', // Plum
+          14: '#4c1d95'  // Deep purple
+        },
+
+        dryPaperColor: '#fde68a',
+
+        // Acceptable pH estimation tolerances & pH meter measurement error
+        meterError: 0.03,
+        uiPhTolerance: 0.5,
+        paperPhTolerance: 0.5,
+        meterPhTolerance: 0.06,
+
+        // Volume & drop targets
+        targets: {
+          tubeVolumeCm3: 2.0,      // Target 2 cm³ mark
+          tubeMaxVolumeCm3: 4.0,
+          indicatorDrops: 3,       // Exactly 3 drops universal indicator
+          paperDrops: 2,           // Exactly 2 drops on pH paper
+          dropperCapacityUI: 2.0,
+          dropperCapacityPaper: 1.0,
+          bottleStartVolume: 50,
+          bottleMaxVolume: 60,
+          beakerStartVolume: 40,
+          beakerMaxVolume: 55
+        },
+
+        // Dropdown choices for student observation & pH recording
+        colourChoicesUI: ['Red', 'Red-Orange', 'Orange', 'Yellow', 'Green', 'Blue-Green', 'Blue', 'Purple'],
+        colourChoicesPaper: ['Red', 'Orange-Red', 'Orange', 'Yellow', 'Olive-Green', 'Teal', 'Dark Blue', 'Purple'],
+        phChoices: ['1', '2', '2.5', '3', '4', '5', '6', '7', '8', '9', '10', '10.5', '11', '12', '13', '14'],
+
+        // Acidic / Neutral / Alkaline classification rule
+        classifyPH(pH) {
+          const val = Number(pH);
+          if (val < 7) return 'Acidic';
+          if (val === 7) return 'Neutral';
+          return 'Alkaline';
+        },
+
+        // Smooth hex colour interpolation across any numeric pH (e.g. 2.5, 10.5)
+        interpolateColor(scale, pH) {
+          const clamped = Math.max(1, Math.min(14, Number(pH)));
+          const low = Math.floor(clamped);
+          const high = Math.ceil(clamped);
+          const c1 = scale[low] || '#16a34a';
+          const c2 = scale[high] || c1;
+          if (low === high) return c1;
+          const t = clamped - low;
+          return CONFIG.blendHex(c1, c2, t);
+        },
+
+        blendHex(hexA, hexB, t) {
+          const a = parseInt(hexA.slice(1), 16);
+          const b = parseInt(hexB.slice(1), 16);
+          const r1 = (a >> 16) & 255, g1 = (a >> 8) & 255, b1 = a & 255;
+          const r2 = (b >> 16) & 255, g2 = (b >> 8) & 255, b2 = b & 255;
+          const r = Math.round(r1 + (r2 - r1) * t);
+          const g = Math.round(g1 + (g2 - g1) * t);
+          const bl = Math.round(b1 + (b2 - b1) * t);
+          return '#' + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
+        },
+
+        // Step checklist texts for each tab
+        steps: {
+          ui: [
+            '0. Put on safety goggles.',
+            '1. Use the dropper to add 2 cm³ of each solution into test tubes A–E (rinse dropper at tap between solutions).',
+            '2. Add 3 drops of universal indicator to each test tube.',
+            '3. Gently shake each test tube to mix thoroughly.',
+            '4. Drag each test tube onto the white tile to observe the true colour.',
+            '5. Match with the pH colour chart and record all 5 results.'
+          ],
+          paper: [
+            '0. Put on safety goggles.',
+            '1. Check spot plate wells labelled 1–5.',
+            '2. Use the forceps to place pH paper into all 5 wells.',
+            '3. Use the dropper to add 2 drops of a solution onto a pH paper strip.',
+            '4. Observe the colour change against the pH colour chart and record pH.',
+            '5. Test all 5 solutions, rinsing the dropper at the water tap before switching solutions.'
+          ],
+          meter: [
+            '0. Put on safety goggles.',
+            '1. Rinse the pH meter probe under the distilled water tap.',
+            '2. Immerse the probe into a beaker of solution.',
+            '3. Wait until the reading is Stable, then record the pH in the table.',
+            '4. Rinse the probe before each new beaker until all 5 solutions are measured.'
+          ]
+        },
+
+        // Post-lab 3 MCQs
+        quiz: [
+          {
+            q: 'Q1. Which apparatus gives the most accurate pH measurement?',
+            options: [
+              'Universal indicator solution',
+              'pH paper',
+              'pH meter'
+            ],
+            answerIndex: 2,
+            explanation: 'A pH meter gives a digital numerical reading accurate to ±0.03 pH units and does not rely on human colour judgement.'
+          },
+          {
+            q: 'Q2. Why must pH paper NOT be dipped directly into a reagent bottle or beaker of solution?',
+            options: [
+              'Because the paper will sink to the bottom.',
+              'Because it contaminates the solution and dyes from the paper can dissolve into it.',
+              'Because pH paper only works with hot liquids.'
+            ],
+            answerIndex: 1,
+            explanation: 'Dipping pH paper directly into a stock bottle contaminates the solution and allows indicator dyes to leach out.'
+          },
+          {
+            q: 'Q3. Why must the pH meter probe be rinsed with distilled water before testing another solution?',
+            options: [
+              'To cool down the probe.',
+              'To prevent cross-contamination from the previous solution affecting the next reading.',
+              'To make the liquid volume in the beaker larger.'
+            ],
+            answerIndex: 1,
+            explanation: 'Any residue left on the probe mixes with the next solution, causing cross-contamination and an inaccurate pH reading.'
+          }
+        ],
+
+        // Comparison table of the three apparatus
+        comparison: [
+          {
+            apparatus: 'Universal Indicator',
+            precision: 'Low (approx. ±0.5–1 pH unit)',
+            advantages: 'Shows clear, vivid colour changes; easy to test small volumes in test tubes.',
+            limitations: 'Subjective colour matching; cannot be used accurately with deeply coloured solutions; consumes indicator.'
+          },
+          {
+            apparatus: 'pH Paper',
+            precision: 'Low (approx. ±0.5–1 pH unit)',
+            advantages: 'Portable, quick, needs only 2 drops of liquid; convenient for spot checks.',
+            limitations: 'Less accurate; colour fades over time; cannot be used with coloured liquids; paper is single-use.'
+          },
+          {
+            apparatus: 'pH Meter',
+            precision: 'High (digital, ±0.01–0.03 pH unit)',
+            advantages: 'Most accurate and objective numerical reading; works even in coloured or cloudy liquids; reusable.',
+            limitations: 'More expensive; requires calibration, power, and careful rinsing with distilled water between tests.'
+          }
+        ]
+      };
+
+      /* ============================================================
+         2. STATE MANAGEMENT (No localStorage/sessionStorage)
+         ============================================================ */
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      const state = {
+        gogglesOn: false,
+        activeTab: 'ui', // 'ui' | 'paper' | 'meter'
+        correctActions: 0,
+        totalActions: 0,
+        errors: 0,
+        quizAnswered: {},
+        activeAnimations: new Map(),
+        meterTimer: null,
+        rinseTimer: null,
+        tabState: null
+      };
+
+      function createTabState(tab) {
+        const bottles = {};
+        CONFIG.substances.forEach((s, i) => {
+          bottles[s.id] = {
+            id: s.id,
+            x: 18,
+            y: 52 + i * 116,
+            volume: CONFIG.targets.bottleStartVolume,
+            maxVolume: CONFIG.targets.bottleMaxVolume
+          };
+        });
+
+        const base = {
+          bottles,
+          wasteBeaker: { x: 758, y: 472, volume: 0, maxVolume: 30 },
+          waterTap: { x: 678, y: 38, running: false },
+          whiteTile: { x: 266, y: 486, w: 170, h: 118, highlighted: false },
+          dropper: {
+            x: 274,
+            y: 48,
+            volume: 0,
+            maxVolume: tab === 'paper' ? CONFIG.targets.dropperCapacityPaper : CONFIG.targets.dropperCapacityUI,
+            substanceId: null,
+            contaminated: false,
+            lastUsedSubstanceId: null,
+            rinsedSinceUse: true
+          },
+          records: {}, // substanceId -> { recorded, obs, ph, type }
+          drafts: {},  // substanceId -> { obs, ph, type } preserved across updates
+          stepsDone: new Array(CONFIG.steps[tab].length).fill(false)
+        };
+
+        base.stepsDone[0] = state.gogglesOn;
+
+        if (tab === 'ui') {
+          base.indicatorBottle = { x: 412, y: 42, volume: 30, maxVolume: 40, animating: false };
+          base.rack = { x: 266, y: 236, w: 468, h: 214 };
+          base.tubes = CONFIG.substances.map((s, idx) => ({
+            id: s.id,
+            code: s.code,
+            rackIndex: idx,
+            rackX: 294 + idx * 88,
+            rackY: 230,
+            x: 294 + idx * 88,
+            y: 230,
+            volume: 0,
+            maxVolume: CONFIG.targets.tubeMaxVolumeCm3,
+            substanceId: null, // assigned when liquid added
+            indicatorDrops: 0,
+            mixed: false,
+            displayColor: '#93c5fd',
+            onWhiteTile: false,
+            observedOnTile: false,
+            contaminated: false
+          }));
+        } else if (tab === 'paper') {
+          base.spotPlate = { x: 266, y: 256, w: 468, h: 194 };
+          base.paperBox = { x: 374, y: 54, w: 168, h: 112 };
+          base.forceps = { x: 474, y: 498, holdingPaper: false };
+          base.wells = CONFIG.substances.map((s, idx) => ({
+            wellNum: s.wellNum,
+            expectedId: s.id,
+            cx: 320 + idx * 90,
+            cy: 344,
+            r: 34,
+            hasPaper: false,
+            drops: 0,
+            substanceId: null,
+            paperColor: CONFIG.dryPaperColor,
+            colourDeveloped: false,
+            contaminated: false
+          }));
+          // Step 1 ("Check spot plate wells labelled 1–5") is verified once goggles are on and spot plate is inspected/interacted
+          base.spotPlateChecked = false;
+        } else if (tab === 'meter') {
+          base.meterUnit = { x: 348, y: 38, w: 230, h: 146, displayText: '--.--', status: 'Standby' };
+          base.probe = {
+            x: 594,
+            y: 66,
+            rinsed: false,
+            hasEverRinsed: false,
+            hasEverImmersed: false,
+            contaminated: false,
+            lastSubstanceId: null,
+            immersedBeakerId: null,
+            stableReading: null,
+            measuredClean: {} // substanceId -> reading
+          };
+          // 5 Beakers neatly arranged in 2 rows (3 top, 2 bottom) on bench
+          const positions = [
+            { x: 268, y: 222 },
+            { x: 432, y: 222 },
+            { x: 596, y: 222 },
+            { x: 346, y: 390 },
+            { x: 522, y: 390 }
+          ];
+          base.beakers = CONFIG.substances.map((s, idx) => ({
+            id: s.id,
+            name: s.name,
+            labelLines: s.labelLines,
+            x: positions[idx].x,
+            y: positions[idx].y,
+            w: 132,
+            h: 158,
+            volume: CONFIG.targets.beakerStartVolume,
+            baseVolume: CONFIG.targets.beakerStartVolume,
+            maxVolume: CONFIG.targets.beakerMaxVolume,
+            baseColor: s.liquidBaseColor
+          }));
+        }
+
+        return base;
+      }
+
+      /* ============================================================
+         3. UTILITY & ANIMATION ENGINE (rAF Liquid & Colour Interpolation)
+         ============================================================ */
+      function elSVG(tag, attrs = {}, parent = null) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+
+      // Compute SVG rect y & height from liquid volume, always anchored at container bottom
+      function volumeToLiquidRect(volume, maxVolume, bottomY, maxHeight) {
+        const ratio = Math.max(0, Math.min(1, volume / maxVolume));
+        const h = ratio * maxHeight;
+        return { y: bottomY - h, height: h };
+      }
+
+      // Smooth rAF transition for liquid level (< 0.5s) — works reliably in Chrome & iPad Safari
+      function animateLiquidRect(rectEl, targetY, targetH, duration = 420, meniscusEl = null) {
+        if (!rectEl) return;
+        const key = rectEl.id || rectEl;
+        if (state.activeAnimations.has(key)) {
+          cancelAnimationFrame(state.activeAnimations.get(key));
+        }
+        const startY = parseFloat(rectEl.getAttribute('y')) || targetY;
+        const startH = parseFloat(rectEl.getAttribute('height')) || 0;
+        const startTime = performance.now();
+
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          const curY = startY + (targetY - startY) * ease;
+          const curH = Math.max(0, startH + (targetH - startH) * ease);
+          rectEl.setAttribute('y', curY.toFixed(2));
+          rectEl.setAttribute('height', curH.toFixed(2));
+          if (meniscusEl) {
+            meniscusEl.setAttribute('cy', curY.toFixed(2));
+            meniscusEl.setAttribute('opacity', curH > 2 ? '0.95' : '0');
+          }
+          if (t < 1) {
+            state.activeAnimations.set(key, requestAnimationFrame(frame));
+          } else {
+            state.activeAnimations.delete(key);
+          }
+        }
+        state.activeAnimations.set(key, requestAnimationFrame(frame));
+      }
+
+      // Smooth rAF colour transition (1.0s for indicator mixing & pH paper wetting)
+      function animateFillColor(svgEl, fromHex, toHex, duration = 1000, meniscusEl = null) {
+        if (!svgEl) return;
+        const key = (svgEl.id || 'el') + '_color';
+        if (state.activeAnimations.has(key)) {
+          cancelAnimationFrame(state.activeAnimations.get(key));
+        }
+        const startTime = performance.now();
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const blended = CONFIG.blendHex(fromHex, toHex, t);
+          svgEl.setAttribute('fill', blended);
+          if (meniscusEl) {
+            meniscusEl.setAttribute('fill', CONFIG.blendHex(blended, '#0f172a', 0.18));
+          }
+          if (t < 1) {
+            state.activeAnimations.set(key, requestAnimationFrame(frame));
+          } else {
+            state.activeAnimations.delete(key);
+          }
+        }
+        state.activeAnimations.set(key, requestAnimationFrame(frame));
+      }
+
+      // Falling droplet animation (scale + fall + fade out)
+      function spawnDropletAnimation(startX, startY, endY, color = '#38bdf8', delayMs = 0) {
+        setTimeout(() => {
+          const fxLayer = document.getElementById('fx-layer');
+          if (!fxLayer) return;
+          const drop = elSVG('path', {
+            d: 'M0,-8 C4,-2 6,3 6,6 A6,6 0 1,1 -6,6 C-6,3 -4,-2 0,-8 Z',
+            fill: color,
+            stroke: '#0284c7',
+            'stroke-width': '1',
+            opacity: '0.95',
+            transform: `translate(${startX}, ${startY}) scale(0.7)`
+          }, fxLayer);
+
+          const startTime = performance.now();
+          const duration = 340;
+          function step(now) {
+            const t = Math.min(1, (now - startTime) / duration);
+            const y = startY + (endY - startY) * (t * t);
+            const scale = t < 0.7 ? 0.7 + t * 0.6 : 1.12 - (t - 0.7) * 2.2;
+            const opacity = t < 0.75 ? 0.95 : Math.max(0, 1 - (t - 0.75) * 4);
+            drop.setAttribute('transform', `translate(${startX}, ${y.toFixed(1)}) scale(${Math.max(0.2, scale).toFixed(2)})`);
+            drop.setAttribute('opacity', opacity.toFixed(2));
+            if (t < 1) {
+              requestAnimationFrame(step);
+            } else {
+              drop.remove();
+            }
+          }
+          requestAnimationFrame(step);
+        }, delayMs);
+      }
+
+      // Flash green (correct) or red + shake (error) on any SVG element
+      function flashApparatus(el, isOk) {
+        if (!el) return;
+        const cls = isOk ? 'svg-flash-ok' : 'svg-flash-err';
+        el.classList.remove('svg-flash-ok', 'svg-flash-err');
+        void el.offsetWidth;
+        el.classList.add(cls);
+        if (!isOk) {
+          // Gentle horizontal wobble on error without changing permanent position
+          const baseTransform = el.getAttribute('transform') || '';
+          const offsets = [-7, 7, -5, 5, -2, 0];
+          offsets.forEach((dx, idx) => {
+            setTimeout(() => {
+              if (!el.classList.contains('dragging')) {
+                el.setAttribute('transform', `${baseTransform} translate(${dx},0)`);
+                if (idx === offsets.length - 1) el.setAttribute('transform', baseTransform);
+              }
+            }, idx * 55);
+          });
+        }
+        setTimeout(() => el.classList.remove(cls), 650);
+      }
+
+      // Gentle test tube shake animation (stays upright within ±10°)
+      function animateTubeShake(tubeGroup, cx, cy, onDone) {
+        const angles = [-9, 9, -8, 8, -5, 5, 0];
+        const base = `translate(${tubeGroup.dataset.x}, ${tubeGroup.dataset.y})`;
+        angles.forEach((deg, idx) => {
+          setTimeout(() => {
+            tubeGroup.setAttribute('transform', `${base} rotate(${deg} ${cx} ${cy})`);
+            if (idx === angles.length - 1) {
+              tubeGroup.setAttribute('transform', base);
+              if (onDone) onDone();
+            }
+          }, idx * 95);
+        });
+      }
+
+      function getSubstance(id) {
+        return CONFIG.substances.find(s => s.id === id) || null;
+      }
+
+      // Feedback & Accuracy Tracking
+      function showFeedback(msg, kind = 'info') {
+        const box = document.getElementById('feedback-box');
+        box.textContent = msg;
+        box.className = `feedback-box ${kind}`;
+      }
+
+      function recordAction(isCorrect, msg, targetEl = null) {
+        state.totalActions++;
+        if (isCorrect) {
+          state.correctActions++;
+          if (msg) showFeedback(msg, 'ok');
+          if (targetEl) flashApparatus(targetEl, true);
+        } else {
+          state.errors++;
+          if (msg) showFeedback(msg, 'err');
+          if (targetEl) flashApparatus(targetEl, false);
+        }
+        updateMetricsUI();
+      }
+
+      function updateMetricsUI() {
+        const acc = state.totalActions === 0 ? 100 : Math.round((state.correctActions / state.totalActions) * 100);
+        document.getElementById('accuracy-pill').textContent = `Step accuracy: ${acc}% (${state.correctActions}/${state.totalActions})`;
+        document.getElementById('errors-pill').textContent = `Errors: ${state.errors}`;
+      }
+
+      // Coordinate conversion from screen clientX/Y to SVG viewBox coordinates
+      function clientToSVG(clientX, clientY) {
+        const svg = document.getElementById('lab-svg');
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return { x: 0, y: 0 };
+        const res = pt.matrixTransform(ctm.inverse());
+        return { x: res.x, y: res.y };
+      }
+
+      function rectHit(px, py, rx, ry, rw, rh) {
+        return px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
+      }
+
+      /* ============================================================
+         4. SAFETY GOGGLES DRAG-TO-HEAD SYSTEM (Principle 7 & Anim 12)
+         ============================================================ */
+      let gogglesResetPosFn = null;
+
+      function initGogglesSystem() {
+        const gogglesEl = document.getElementById('draggable-goggles');
+        const trayEl = document.getElementById('goggles-tray');
+        const avatarTarget = document.getElementById('avatar-head-target');
+        const lockOverlay = document.getElementById('lab-lock-overlay');
+        const lockCard = document.getElementById('lock-card');
+
+        let dragging = false;
+        let startX = 0, startY = 0;
+        let offsetX = 0, offsetY = 0;
+        let baseRect = null;
+
+        function applyClampedGoggles(nx, ny) {
+          const tRect = trayEl.getBoundingClientRect();
+          const baseLeft = tRect.left + (tRect.width - 82) / 2;
+          const baseTop = tRect.top + (tRect.height - 44) / 2;
+          const minX = 10 - baseLeft;
+          const maxX = window.innerWidth - 92 - baseLeft;
+          const minY = 6 - baseTop;
+          const maxY = window.innerHeight - 54 - baseTop;
+          offsetX = clamp(nx, minX, maxX);
+          offsetY = clamp(ny, minY, maxY);
+          gogglesEl.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+        }
+
+        gogglesResetPosFn = () => {
+          offsetX = 0;
+          offsetY = 0;
+          gogglesEl.style.transform = 'translate(0px, 0px)';
+        };
+
+        // Clicking the dashed tray recalls goggles cleanly if user ever lost track of them
+        trayEl.addEventListener('pointerdown', (e) => {
+          if (state.gogglesOn || e.target === gogglesEl || gogglesEl.contains(e.target)) return;
+          gogglesResetPosFn();
+        });
+
+        window.addEventListener('resize', () => {
+          if (!state.gogglesOn) applyClampedGoggles(offsetX, offsetY);
+        });
+
+        lockOverlay.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          showFeedback('Put on safety goggles first. Drag the goggles at the top right onto the student\'s head.', 'err');
+          lockCard.classList.remove('shake');
+          void lockCard.offsetWidth;
+          lockCard.classList.add('shake');
+        });
+
+        gogglesEl.addEventListener('pointerdown', (e) => {
+          if (state.gogglesOn) return;
+          e.preventDefault();
+          dragging = true;
+          gogglesEl.setPointerCapture(e.pointerId);
+          gogglesEl.classList.add('dragging');
+          baseRect = trayEl.getBoundingClientRect();
+          startX = e.clientX - offsetX;
+          startY = e.clientY - offsetY;
+        });
+
+        gogglesEl.addEventListener('pointermove', (e) => {
+          if (!dragging || state.gogglesOn) return;
+          applyClampedGoggles(e.clientX - startX, e.clientY - startY);
+        });
+
+        function finishGogglesDrag(e) {
+          if (!dragging) return;
+          dragging = false;
+          gogglesEl.classList.remove('dragging');
+          try { gogglesEl.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          // Keep strictly inside visible viewport even after release
+          applyClampedGoggles(offsetX, offsetY);
+
+          // Hit-test goggles center against avatar head box
+          const gRect = gogglesEl.getBoundingClientRect();
+          const aRect = avatarTarget.getBoundingClientRect();
+          const gx = gRect.left + gRect.width / 2;
+          const gy = gRect.top + gRect.height / 2;
+
+          const hit = (
+            gx >= aRect.left - 22 && gx <= aRect.right + 22 &&
+            gy >= aRect.top - 22 && gy <= aRect.bottom + 22
+          );
+
+          if (hit) {
+            state.gogglesOn = true;
+            gogglesEl.classList.add('worn');
+            document.getElementById('avatar-worn-goggles').style.display = 'block';
+            avatarTarget.classList.add('goggles-glow');
+            const badge = document.getElementById('goggles-badge');
+            badge.textContent = 'Goggles on';
+            badge.className = 'goggles-badge on';
+            document.getElementById('goggles-hint').textContent = 'Safety gear secured!';
+            lockOverlay.classList.add('hidden');
+
+            syncAndRenderSteps();
+            recordAction(true, 'Safety goggles are on! Your eyes are protected. You may now begin the experiment.');
+          } else {
+            // Stay where dropped within visible bounds; user can also click tray to recall
+            showFeedback('Drag the safety goggles directly onto the student\'s head to put them on.', 'err');
+          }
+        }
+
+        gogglesEl.addEventListener('pointerup', finishGogglesDrag);
+        gogglesEl.addEventListener('pointercancel', finishGogglesDrag);
+      }
+
+      function resetGogglesVisual() {
+        state.gogglesOn = false;
+        const gogglesEl = document.getElementById('draggable-goggles');
+        gogglesEl.classList.remove('worn');
+        if (gogglesResetPosFn) gogglesResetPosFn();
+        else gogglesEl.style.transform = 'translate(0px, 0px)';
+        document.getElementById('avatar-worn-goggles').style.display = 'none';
+        document.getElementById('avatar-head-target').classList.remove('goggles-glow');
+        const badge = document.getElementById('goggles-badge');
+        badge.textContent = 'Put on safety goggles first.';
+        badge.className = 'goggles-badge off';
+        document.getElementById('goggles-hint').textContent = 'Drag goggles onto the head →';
+        document.getElementById('lab-lock-overlay').classList.remove('hidden');
+      }
+
+      /* ============================================================
+         5. PERMANENT pH COLOUR CHART & PROCEDURE STEPS CHECKLIST
+         ============================================================ */
+      function renderPermanentPHChart() {
+        const grid = document.getElementById('ph-chart-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        const header = document.createElement('div');
+        header.className = 'ph-row ph-row-header';
+        header.innerHTML = '<span>pH</span><span>U.I.</span><span>Paper</span><span style="text-align:right;">Type</span>';
+        grid.appendChild(header);
+
+        for (let ph = 1; ph <= 14; ph++) {
+          const row = document.createElement('div');
+          row.className = 'ph-row';
+          const cat = CONFIG.classifyPH(ph);
+          const catClass = cat === 'Acidic' ? 'cat-acid' : (cat === 'Neutral' ? 'cat-neutral' : 'cat-alkali');
+          row.innerHTML = `
+            <span>${ph}</span>
+            <div class="ph-swatch" style="background:${CONFIG.uiColorScale[ph]};" title="Universal Indicator pH ${ph}"></div>
+            <div class="ph-swatch" style="background:${CONFIG.paperColorScale[ph]};" title="pH Paper pH ${ph}"></div>
+            <span class="ph-cat-tag ${catClass}">${cat}</span>
+          `;
+          grid.appendChild(row);
+        }
+      }
+
+      function computeStepStates() {
+        const ts = state.tabState;
+        const total = CONFIG.substances.length;
+        const recCount = CONFIG.substances.filter(s => ts.records[s.id]?.recorded).length;
+
+        if (state.activeTab === 'ui') {
+          const filled = ts.tubes.filter(t => t.volume >= CONFIG.targets.tubeVolumeCm3).length;
+          const indDone = ts.tubes.filter(t => t.indicatorDrops >= CONFIG.targets.indicatorDrops).length;
+          const mixed = ts.tubes.filter(t => t.mixed).length;
+          const tiled = ts.tubes.filter(t => t.observedOnTile).length;
+          return [
+            { done: state.gogglesOn, badge: '' },
+            { done: filled === total, badge: `${filled}/${total}` },
+            { done: indDone === total, badge: `${indDone}/${total}` },
+            { done: mixed === total, badge: `${mixed}/${total}` },
+            { done: tiled === total, badge: `${tiled}/${total}` },
+            { done: recCount === total, badge: `${recCount}/${total}` }
+          ];
+        } else if (state.activeTab === 'paper') {
+          const paperCount = ts.wells.filter(w => w.hasPaper).length;
+          const wetCount = ts.wells.filter(w => w.colourDeveloped).length;
+          return [
+            { done: state.gogglesOn, badge: '' },
+            { done: ts.spotPlateChecked || paperCount > 0, badge: '' },
+            { done: paperCount === total, badge: `${paperCount}/${total}` },
+            { done: wetCount >= 1, badge: `${wetCount}/${total}` },
+            { done: recCount >= 1, badge: `${recCount}/${total}` },
+            { done: recCount === total && wetCount === total, badge: `${recCount}/${total}` }
+          ];
+        } else {
+          const cleanCount = Object.keys(ts.probe.measuredClean).length;
+          return [
+            { done: state.gogglesOn, badge: '' },
+            { done: ts.probe.hasEverRinsed, badge: '' },
+            { done: ts.probe.hasEverImmersed || cleanCount >= 1, badge: `${cleanCount}/${total}` },
+            { done: recCount >= 1, badge: `${recCount}/${total}` },
+            { done: recCount === total, badge: `${recCount}/${total}` }
+          ];
+        }
+      }
+
+      function syncAndRenderSteps() {
+        const computed = computeStepStates();
+        let newlyDone = -1;
+        computed.forEach((item, idx) => {
+          if (item.done && !state.tabState.stepsDone[idx]) {
+            newlyDone = idx;
+          }
+          state.tabState.stepsDone[idx] = item.done;
+        });
+        renderSteps(newlyDone, computed);
+      }
+
+      function renderSteps(newlyCompletedIdx = -1, computed = null) {
+        const list = document.getElementById('step-list');
+        const stepsText = CONFIG.steps[state.activeTab];
+        const info = computed || computeStepStates();
+        list.innerHTML = '';
+        stepsText.forEach((txt, idx) => {
+          const isDone = info[idx]?.done;
+          const badge = info[idx]?.badge;
+          const li = document.createElement('li');
+          li.className = 'step-item' + (isDone ? ' done' : '') + (idx === newlyCompletedIdx ? ' pop' : '');
+          const badgeHTML = badge ? `<span class="step-progress-badge">${badge}</span>` : '';
+          li.innerHTML = `<span class="step-check">&#10003;</span><span>${txt}${badgeHTML}</span>`;
+          list.appendChild(li);
+        });
+      }
+
+      function markStepDone(idx) {
+        syncAndRenderSteps();
+      }
+
+      /* ============================================================
+         6. RENDER SVG LAB APPARATUS (Shelf, Tap+Sink, Waste, Tab Items)
+         ============================================================ */
+      function renderLabSVG() {
+        const shelfLayer = document.getElementById('shelf-layer');
+        const staticLayer = document.getElementById('static-apparatus-layer');
+        const dragLayer = document.getElementById('draggable-layer');
+        const fxLayer = document.getElementById('fx-layer');
+
+        shelfLayer.innerHTML = '';
+        staticLayer.innerHTML = '';
+        dragLayer.innerHTML = '';
+        fxLayer.innerHTML = '';
+
+        renderReagentBottles(shelfLayer);
+        renderWaterTapAndSink(staticLayer);
+        renderWasteBeaker(staticLayer);
+
+        if (state.activeTab === 'ui') {
+          renderWhiteTile(dragLayer);
+          renderTestTubeRack(staticLayer);
+          renderTestTubes(dragLayer);
+          renderIndicatorBottle(dragLayer);
+          renderDropper(dragLayer);
+        } else if (state.activeTab === 'paper') {
+          renderWhiteTile(dragLayer);
+          renderSpotPlate(staticLayer);
+          renderPaperBox(staticLayer);
+          renderForceps(dragLayer);
+          renderDropper(dragLayer);
+        } else if (state.activeTab === 'meter') {
+          renderBeakers(staticLayer);
+          renderPHMeterUnit(staticLayer);
+          renderPHProbe(dragLayer);
+        }
+
+        renderResultsTable();
+        renderSteps();
+      }
+
+      /* --- 5 Reagent Bottles with Large Bold White-Bg English Labels (Principle 9) --- */
+      function renderReagentBottles(parent) {
+        CONFIG.substances.forEach((s) => {
+          const bState = state.tabState.bottles[s.id];
+          const g = elSVG('g', {
+            id: `bottle-${s.id}`,
+            transform: `translate(${bState.x}, ${bState.y})`
+          }, parent);
+
+          // Shelf ledge
+          elSVG('rect', { x: -10, y: 98, width: 226, height: 8, rx: 3, fill: '#64748b' }, g);
+
+          // Bottle Neck & Cap
+          elSVG('rect', { x: 20, y: 12, width: 28, height: 14, rx: 2, fill: '#f8fafc', stroke: '#334155', 'stroke-width': 2 }, g);
+          elSVG('rect', { x: 17, y: 3, width: 34, height: 12, rx: 4, fill: '#1e293b' }, g);
+
+          // Bottle Glass Body
+          elSVG('rect', { x: 6, y: 26, width: 56, height: 70, rx: 10, fill: '#ffffff', stroke: '#334155', 'stroke-width': 2.2 }, g);
+
+          // Liquid inside bottle (volume-driven!)
+          const liq = volumeToLiquidRect(bState.volume, bState.maxVolume, 94, 58);
+          elSVG('rect', {
+            id: `bottle-liq-${s.id}`,
+            x: 9,
+            y: liq.y.toFixed(1),
+            width: 50,
+            height: liq.height.toFixed(1),
+            rx: 5,
+            fill: s.liquidBaseColor,
+            stroke: '#94a3b8',
+            'stroke-width': 1
+          }, g);
+
+          // Glass sheen overlay
+          elSVG('rect', { x: 6, y: 26, width: 56, height: 70, rx: 10, fill: 'url(#glassGrad)', 'pointer-events': 'none' }, g);
+
+          // Code badge on bottle cap (A–E / 1–5)
+          const badgeText = state.activeTab === 'paper' ? String(s.wellNum) : s.code;
+          elSVG('circle', { cx: 12, cy: 32, r: 12, fill: '#1d4ed8', stroke: '#ffffff', 'stroke-width': 2 }, g);
+          elSVG('text', { x: 12, y: 38, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 16, 'font-weight': 800 }, g).textContent = badgeText;
+
+          // Optional simple hazard diamond (without revealing pH)
+          if (s.hazardSymbol) {
+            elSVG('polygon', { points: '56,28 65,37 56,46 47,37', fill: '#fef08a', stroke: '#dc2626', 'stroke-width': 2 }, g);
+            elSVG('text', { x: 56, y: 42, 'text-anchor': 'middle', fill: '#b91c1c', 'font-size': 16, 'font-weight': 900 }, g).textContent = '!';
+          }
+
+          // Large crisp White-Background Black-Text Bold English Label (>=18px, never occluded!)
+          elSVG('rect', {
+            x: 68,
+            y: 22,
+            width: 152,
+            height: 66,
+            rx: 8,
+            fill: '#ffffff',
+            stroke: '#0f172a',
+            'stroke-width': 2.2,
+            filter: 'url(#softShadow)'
+          }, g);
+
+          const labelTxt1 = elSVG('text', {
+            x: 144,
+            y: 50,
+            'text-anchor': 'middle',
+            fill: '#000000',
+            'font-size': 19,
+            'font-weight': 800
+          }, g);
+          labelTxt1.textContent = s.labelLines[0];
+
+          const labelTxt2 = elSVG('text', {
+            x: 144,
+            y: 74,
+            'text-anchor': 'middle',
+            fill: '#000000',
+            'font-size': 18,
+            'font-weight': 800
+          }, g);
+          labelTxt2.textContent = s.labelLines[1];
+        });
+      }
+
+      /* --- Distilled Water Tap + Sink (Principle 11 & Anim 9) --- */
+      function renderWaterTapAndSink(parent) {
+        const t = state.tabState.waterTap;
+        const g = elSVG('g', { id: 'water-tap-group', transform: `translate(${t.x}, ${t.y})` }, parent);
+
+        // Sink basin
+        elSVG('rect', { x: 0, y: 78, width: 184, height: 78, rx: 14, fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 3 }, g);
+        elSVG('rect', { x: 12, y: 88, width: 160, height: 56, rx: 10, fill: '#e2e8f0', stroke: '#64748b', 'stroke-width': 2 }, g);
+        // Drain hole
+        elSVG('circle', { cx: 92, cy: 120, r: 10, fill: '#475569' }, g);
+        elSVG('circle', { cx: 92, cy: 120, r: 5, fill: '#1e293b' }, g);
+
+        // Faucet pipe & goose-neck spout
+        elSVG('rect', { x: 132, y: 50, width: 22, height: 34, rx: 4, fill: 'url(#metalGrad)', stroke: '#334155', 'stroke-width': 2 }, g);
+        elSVG('path', {
+          d: 'M143,52 L143,22 C143,6 92,6 92,26 L92,46',
+          fill: 'none',
+          stroke: '#64748b',
+          'stroke-width': 14,
+          'stroke-linecap': 'round'
+        }, g);
+        elSVG('path', {
+          d: 'M143,52 L143,22 C143,6 92,6 92,26 L92,46',
+          fill: 'none',
+          stroke: '#cbd5e1',
+          'stroke-width': 7,
+          'stroke-linecap': 'round'
+        }, g);
+        // Nozzle
+        elSVG('rect', { x: 84, y: 44, width: 16, height: 10, rx: 2, fill: '#475569' }, g);
+        // Tap handle
+        elSVG('rect', { x: 150, y: 56, width: 24, height: 8, rx: 4, fill: '#0284c7', stroke: '#0369a1', 'stroke-width': 1.5 }, g);
+
+        // Animated water stream (hidden unless rinsing)
+        const streamGroup = elSVG('g', { id: 'water-stream-fx', style: 'display:none;' }, g);
+        elSVG('line', {
+          x1: 92, y1: 54, x2: 92, y2: 120,
+          stroke: '#38bdf8', 'stroke-width': 9, 'stroke-linecap': 'round', opacity: 0.78
+        }, streamGroup);
+        elSVG('line', {
+          x1: 92, y1: 54, x2: 92, y2: 120,
+          stroke: '#e0f2fe', 'stroke-width': 4, class: 'water-stream-line'
+        }, streamGroup);
+        elSVG('ellipse', { cx: 92, cy: 118, rx: 22, ry: 7, fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.5, class: 'splash-ring' }, streamGroup);
+
+        // Clear English label
+        elSVG('rect', { x: 4, y: 158, width: 176, height: 28, rx: 6, fill: '#0369a1' }, g);
+        elSVG('text', {
+          x: 92, y: 178, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 17, 'font-weight': 800
+        }, g).textContent = 'Distilled water tap';
+      }
+
+      /* --- Waste Beaker (Only for emptying excess liquid, NOT for rinsing) --- */
+      function renderWasteBeaker(parent) {
+        const wb = state.tabState.wasteBeaker;
+        const g = elSVG('g', { id: 'waste-beaker', transform: `translate(${wb.x}, ${wb.y})` }, parent);
+
+        // Glass beaker body
+        elSVG('path', {
+          d: 'M10,16 L10,104 C10,112 16,116 24,116 L88,116 C96,116 102,112 102,104 L102,16',
+          fill: '#ffffff', fillOpacity: 0.75, stroke: '#334155', 'stroke-width': 2.5
+        }, g);
+        // Spout rim
+        elSVG('path', { d: 'M4,16 L108,16', stroke: '#334155', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+
+        // Liquid inside waste beaker
+        const liq = volumeToLiquidRect(wb.volume, wb.maxVolume, 113, 86);
+        elSVG('rect', {
+          id: 'waste-beaker-liq',
+          x: 13, y: liq.y.toFixed(1), width: 86, height: liq.height.toFixed(1),
+          rx: 4, fill: '#94a3b8', opacity: 0.75
+        }, g);
+
+        // Graduation ticks
+        [38, 60, 82].forEach(y => {
+          elSVG('line', { x1: 76, y1: y, x2: 96, y2: y, stroke: '#475569', 'stroke-width': 1.8 }, g);
+        });
+
+        // Label
+        elSVG('rect', { x: -4, y: 122, width: 120, height: 28, rx: 6, fill: '#334155' }, g);
+        elSVG('text', { x: 56, y: 142, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 17, 'font-weight': 700 }, g).textContent = 'Waste beaker';
+      }
+
+      /* --- Draggable White Tile (Principles 6 & 10, Anim 5) --- */
+      function renderWhiteTile(parent) {
+        const tile = state.tabState.whiteTile;
+        const g = elSVG('g', {
+          id: 'white-tile',
+          class: 'draggable',
+          transform: `translate(${tile.x}, ${tile.y})`
+        }, parent);
+
+        elSVG('rect', {
+          id: 'white-tile-rect',
+          x: 0, y: 0, width: tile.w, height: tile.h, rx: 10,
+          fill: '#ffffff', stroke: '#64748b', 'stroke-width': 3,
+          filter: 'url(#softShadow)',
+          class: tile.highlighted ? 'tile-highlight' : ''
+        }, g);
+
+        // Subtle inner ceramic bevel
+        elSVG('rect', {
+          x: 8, y: 8, width: tile.w - 16, height: tile.h - 16, rx: 6,
+          fill: '#ffffff', stroke: '#e2e8f0', 'stroke-width': 2
+        }, g);
+
+        elSVG('text', {
+          x: tile.w / 2, y: tile.h - 14, 'text-anchor': 'middle',
+          fill: '#334155', 'font-size': 18, 'font-weight': 800
+        }, g).textContent = 'White tile';
+
+        makeDraggable(g, {
+          getPos: () => ({ x: tile.x, y: tile.y }),
+          setPos: (x, y) => {
+            tile.x = clamp(x, 255, 880 - tile.w - 8);
+            tile.y = clamp(y, 35, 650 - tile.h - 8);
+            g.setAttribute('transform', `translate(${tile.x}, ${tile.y})`);
+            if (state.activeTab === 'ui') updateAllTubesWhiteTileStatus();
+          },
+          onDrop: () => {
+            if (state.activeTab === 'ui') updateAllTubesWhiteTileStatus();
+          }
+        });
+      }
+
+      /* --- Draggable Dropper (Rubber bulb + Glass pipette + Inner liquid) --- */
+      function renderDropper(parent) {
+        const d = state.tabState.dropper;
+        const g = elSVG('g', {
+          id: 'dropper',
+          class: 'draggable',
+          transform: `translate(${d.x}, ${d.y})`
+        }, parent);
+
+        // Generous invisible touch hit area for iPad
+        elSVG('rect', { x: -16, y: -8, width: 92, height: 152, fill: 'transparent' }, g);
+
+        // Rubber bulb
+        elSVG('path', {
+          d: 'M14,34 C10,12 18,2 30,2 C42,2 50,12 46,34 Z',
+          fill: '#ef4444', stroke: '#991b1b', 'stroke-width': 2.2
+        }, g);
+        elSVG('rect', { x: 16, y: 32, width: 28, height: 10, rx: 3, fill: '#b91c1c' }, g);
+
+        // Glass tube body
+        elSVG('path', {
+          d: 'M21,42 L21,104 L27,124 L33,124 L39,104 L39,42 Z',
+          fill: '#ffffff', fillOpacity: 0.78, stroke: '#334155', 'stroke-width': 2
+        }, g);
+
+        // Liquid inside dropper (volume-driven!)
+        const liq = volumeToLiquidRect(d.volume, d.maxVolume, 110, 62);
+        const fillCol = d.substanceId ? (getSubstance(d.substanceId)?.liquidBaseColor || '#38bdf8') : '#38bdf8';
+        elSVG('rect', {
+          id: 'dropper-liq',
+          x: 23, y: liq.y.toFixed(1), width: 14, height: liq.height.toFixed(1),
+          rx: 2, fill: fillCol, stroke: '#0284c7', 'stroke-width': 1
+        }, g);
+
+        // Contamination indicator dot (subtle amber dot when un-rinsed)
+        elSVG('circle', {
+          id: 'dropper-dirty-dot',
+          cx: 48, cy: 14, r: 7,
+          fill: '#f59e0b', stroke: '#78350f', 'stroke-width': 2,
+          style: d.contaminated ? 'display:block;' : 'display:none;'
+        }, g);
+
+        // Label
+        elSVG('rect', { x: -10, y: 128, width: 80, height: 25, rx: 6, fill: '#1e293b' }, g);
+        elSVG('text', { x: 30, y: 146, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 17, 'font-weight': 700 }, g).textContent = 'Dropper';
+
+        makeDraggable(g, {
+          getPos: () => ({ x: d.x, y: d.y }),
+          setPos: (x, y) => {
+            d.x = clamp(x, 12, 825);
+            d.y = clamp(y, 8, 500);
+            g.setAttribute('transform', `translate(${d.x}, ${d.y})`);
+          },
+          onDrop: () => handleDropperDrop(g)
+        });
+      }
+
+      /* ============================================================
+         TAB A: UNIVERSAL INDICATOR APPARATUS
+         ============================================================ */
+      function renderTestTubeRack(parent) {
+        const rack = state.tabState.rack;
+        const g = elSVG('g', { id: 'test-tube-rack', transform: `translate(${rack.x}, ${rack.y})` }, parent);
+
+        // Wooden rack base & vertical side pillars (wide open middle viewing window so 2 cm³ mark never overlaps!)
+        elSVG('rect', { x: 0, y: 178, width: rack.w, height: 22, rx: 6, fill: '#b45309', stroke: '#78350f', 'stroke-width': 2.5 }, g);
+        elSVG('rect', { x: 8, y: 32, width: 14, height: 150, rx: 3, fill: '#92400e' }, g);
+        elSVG('rect', { x: rack.w - 22, y: 32, width: 14, height: 150, rx: 3, fill: '#92400e' }, g);
+        // Upper wooden support bar placed high (y=32..48) well above the 2 cm³ graduation line
+        elSVG('rect', { x: 0, y: 32, width: rack.w, height: 16, rx: 5, fill: '#d97706', stroke: '#78350f', 'stroke-width': 2.2 }, g);
+
+        // Slot labels A–E aligned with slender test tube centers
+        CONFIG.substances.forEach((s, i) => {
+          const sx = 54 + i * 88;
+          elSVG('circle', { cx: sx, cy: 189, r: 12, fill: '#ffffff', stroke: '#78350f', 'stroke-width': 2 }, g);
+          elSVG('text', { x: sx, y: 195, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 16, 'font-weight': 800 }, g).textContent = s.code;
+        });
+
+        elSVG('text', { x: rack.w / 2, y: 220, 'text-anchor': 'middle', fill: '#334155', 'font-size': 18, 'font-weight': 800 }, g).textContent = 'Test tube rack (A–E)';
+      }
+
+      function renderTestTubes(parent) {
+        state.tabState.tubes.forEach((tube) => {
+          const g = elSVG('g', {
+            id: `tube-${tube.code}`,
+            class: 'draggable',
+            transform: `translate(${tube.x}, ${tube.y})`
+          }, parent);
+          g.dataset.x = tube.x;
+          g.dataset.y = tube.y;
+
+          // Generous touch area for iPad dragging
+          elSVG('rect', { x: -4, y: -6, width: 72, height: 194, fill: 'transparent' }, g);
+
+          // White backing plate behind test tube (turns pure white when placed on White Tile! Principle 10)
+          elSVG('rect', {
+            id: `tube-bg-${tube.code}`,
+            x: 6, y: 4, width: 40, height: 180, rx: 16,
+            fill: '#ffffff',
+            opacity: tube.onWhiteTile ? 1 : 0
+          }, g);
+
+          // Slender, taller glass test tube shell (width 22px, height 171px — ALWAYS upright, open at top)
+          elSVG('path', {
+            d: 'M15,8 L15,168 A11,11 0 0,0 37,168 L37,8',
+            fill: '#f8fafc', fillOpacity: 0.62, stroke: '#1e293b', 'stroke-width': 2.4
+          }, g);
+          // Flared rim at top
+          elSVG('line', { x1: 11, y1: 8, x2: 41, y2: 8, stroke: '#1e293b', 'stroke-width': 3.4, 'stroke-linecap': 'round' }, g);
+
+          // Clip path for rounded test tube bottom so liquid fits glass neatly
+          const clipId = `clip-tube-${tube.code}`;
+          const cp = elSVG('clipPath', { id: clipId }, g);
+          elSVG('path', { d: 'M16.5,10 L16.5,168 A9.5,9.5 0 0,0 35.5,168 L35.5,10 Z' }, cp);
+
+          // Liquid column inside test tube (bottom fixed at y=178, max height=140)
+          const liq = volumeToLiquidRect(tube.volume, tube.maxVolume, 178, 140);
+          elSVG('rect', {
+            id: `tube-liq-${tube.code}`,
+            x: 16, y: liq.y.toFixed(1), width: 20, height: liq.height.toFixed(1),
+            fill: tube.displayColor,
+            'clip-path': `url(#${clipId})`
+          }, g);
+
+          // Crisp meniscus ellipse on top of liquid so even clear solutions contrast sharply with background
+          elSVG('ellipse', {
+            id: `tube-meniscus-${tube.code}`,
+            cx: 26,
+            cy: liq.y.toFixed(1),
+            rx: 9.5,
+            ry: 2.8,
+            fill: CONFIG.blendHex(tube.displayColor, '#0f172a', 0.18),
+            stroke: '#1e3a8a',
+            'stroke-width': 1.2,
+            opacity: liq.height > 2 ? 0.95 : 0
+          }, g);
+
+          // Partial indicator top layer (before shaking, shows unmixed indicator floating near top!)
+          elSVG('rect', {
+            id: `tube-ind-layer-${tube.code}`,
+            x: 16, y: Math.max(12, liq.y), width: 20, height: (tube.indicatorDrops > 0 && !tube.mixed) ? Math.min(20, tube.indicatorDrops * 5.5) : 0,
+            fill: '#16a34a',
+            opacity: 0.85,
+            'clip-path': `url(#${clipId})`
+          }, g);
+
+          // 2 cm³ graduation line (exact height for volume=2.0 / max=4.0 => y = 178 - 70 = 108, cleanly in rack's open window!)
+          elSVG('line', { x1: 16, y1: 108, x2: 36, y2: 108, stroke: '#0f172a', 'stroke-width': 2.2, 'stroke-dasharray': '4 2' }, g);
+          elSVG('rect', { x: 39, y: 97, width: 46, height: 22, rx: 4, fill: '#ffffff', fillOpacity: 0.92, stroke: '#cbd5e1', 'stroke-width': 1 }, g);
+          elSVG('text', { x: 62, y: 113, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 16, 'font-weight': 800 }, g).textContent = '2cm³';
+
+          // Glass highlight overlay
+          elSVG('path', {
+            d: 'M15,8 L15,168 A11,11 0 0,0 37,168 L37,8',
+            fill: 'url(#glassGrad)', 'pointer-events': 'none'
+          }, g);
+
+          // Tube code label placed neatly near top (above rack bar)
+          elSVG('circle', { cx: 26, cy: 24, r: 11, fill: '#1e293b' }, g);
+          elSVG('text', { x: 26, y: 30, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 16, 'font-weight': 800 }, g).textContent = tube.code;
+
+          // Contextual Shake button (appears only when indicator added & not yet shaken, in addition to drag-shake gesture!)
+          const shakeBtn = elSVG('g', {
+            id: `shake-btn-${tube.code}`,
+            style: (tube.indicatorDrops >= 3 && !tube.mixed) ? 'cursor:pointer;' : 'display:none;'
+          }, g);
+          elSVG('rect', { x: -8, y: -32, width: 68, height: 26, rx: 8, fill: '#f59e0b', stroke: '#92400e', 'stroke-width': 2 }, shakeBtn);
+          elSVG('text', { x: 26, y: -13, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 16, 'font-weight': 800 }, shakeBtn).textContent = 'Shake';
+          shakeBtn.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            triggerTubeShake(tube, g);
+          });
+
+          // Track back-and-forth horizontal wiggles while dragging to trigger Shake automatically!
+          let lastX = tube.x;
+          let lastDir = 0;
+          let reversals = 0;
+          let lastRevTime = 0;
+
+          makeDraggable(g, {
+            getPos: () => ({ x: tube.x, y: tube.y }),
+            setPos: (x, y) => {
+              const nx = clamp(x, 255, 825);
+              const ny = clamp(y, 26, 460);
+              const dx = nx - lastX;
+              if (Math.abs(dx) > 5) {
+                const dir = dx > 0 ? 1 : -1;
+                const now = performance.now();
+                if (lastDir !== 0 && dir !== lastDir) {
+                  if (now - lastRevTime < 650) {
+                    reversals++;
+                  } else {
+                    reversals = 1;
+                  }
+                  lastRevTime = now;
+                  if (reversals >= 3 && tube.volume > 0 && tube.indicatorDrops > 0 && !tube.mixed) {
+                    reversals = 0;
+                    triggerTubeShake(tube, g);
+                  }
+                }
+                lastDir = dir;
+                lastX = nx;
+              }
+              tube.x = nx;
+              tube.y = ny;
+              g.dataset.x = nx;
+              g.dataset.y = ny;
+              g.setAttribute('transform', `translate(${nx}, ${ny})`);
+              updateAllTubesWhiteTileStatus();
+            },
+            onDrop: () => {
+              // Gentle snap into own rack slot if released right over its rack slot; otherwise stays where dropped!
+              const distToRack = Math.hypot(tube.x - tube.rackX, tube.y - tube.rackY);
+              if (distToRack < 36) {
+                tube.x = tube.rackX;
+                tube.y = tube.rackY;
+                g.dataset.x = tube.x;
+                g.dataset.y = tube.y;
+                g.setAttribute('transform', `translate(${tube.x}, ${tube.y})`);
+              }
+              updateAllTubesWhiteTileStatus();
+            }
+          });
+        });
+      }
+
+      function renderIndicatorBottle(parent) {
+        const ib = state.tabState.indicatorBottle;
+        const g = elSVG('g', {
+          id: 'indicator-bottle',
+          class: 'draggable',
+          transform: `translate(${ib.x}, ${ib.y})`
+        }, parent);
+
+        elSVG('rect', { x: -10, y: -14, width: 174, height: 170, fill: 'transparent' }, g);
+
+        // Inner rotatable bottle graphic (inverts cleanly when dispensing drops!)
+        const bodyG = elSVG('g', { id: 'indicator-bottle-body' }, g);
+
+        // Fine dropper nozzle tip at very top
+        elSVG('path', { d: 'M72,-12 L75,2 L69,2 Z', fill: '#e2e8f0', stroke: '#334155', 'stroke-width': 1.5 }, bodyG);
+        // Rubber dropper teat bulb
+        elSVG('path', { d: 'M62,22 C60,7 65,0 72,0 C79,0 84,7 82,22 Z', fill: '#dc2626', stroke: '#7f1d1d', 'stroke-width': 2 }, bodyG);
+        // Ribbed black screw dropper cap
+        elSVG('rect', { x: 56, y: 20, width: 32, height: 14, rx: 3, fill: '#1e293b', stroke: '#0f172a', 'stroke-width': 1.5 }, bodyG);
+        elSVG('line', { x1: 62, y1: 21, x2: 62, y2: 33, stroke: '#475569', 'stroke-width': 1.5 }, bodyG);
+        elSVG('line', { x1: 69, y1: 21, x2: 69, y2: 33, stroke: '#475569', 'stroke-width': 1.5 }, bodyG);
+        elSVG('line', { x1: 76, y1: 21, x2: 76, y2: 33, stroke: '#475569', 'stroke-width': 1.5 }, bodyG);
+        elSVG('line', { x1: 82, y1: 21, x2: 82, y2: 33, stroke: '#475569', 'stroke-width': 1.5 }, bodyG);
+
+        // Tapered laboratory amber dropping bottle shoulder & cylinder body
+        elSVG('path', {
+          d: 'M60,34 L60,44 C46,48 44,58 44,68 L44,106 C44,112 49,116 55,116 L89,116 C95,116 100,112 100,106 L100,68 C100,58 98,48 84,44 L84,34 Z',
+          fill: 'url(#amberBottle)', stroke: '#78350f', 'stroke-width': 2.4
+        }, bodyG);
+
+        // Green liquid level inside dropping bottle
+        const liq = volumeToLiquidRect(ib.volume, ib.maxVolume, 113, 54);
+        elSVG('rect', {
+          id: 'indicator-bottle-liq',
+          x: 47, y: liq.y.toFixed(1), width: 50, height: liq.height.toFixed(1),
+          rx: 5, fill: '#15803d', opacity: 0.85
+        }, bodyG);
+
+        // Mini rainbow pH emblem on bottle front
+        elSVG('rect', { x: 52, y: 68, width: 40, height: 28, rx: 4, fill: '#ffffff', stroke: '#78350f', 'stroke-width': 1.4 }, bodyG);
+        ['#dc2626', '#f97316', '#facc15', '#16a34a', '#2563eb', '#7e22ce'].forEach((c, idx) => {
+          elSVG('rect', { x: 55 + idx * 5.7, y: 72, width: 5.7, height: 8, fill: c }, bodyG);
+        });
+        elSVG('text', { x: 72, y: 92, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 11, 'font-weight': 900 }, bodyG).textContent = 'U.I.';
+
+        // Large legible white-bg label below dropping bottle
+        elSVG('rect', { x: -2, y: 120, width: 152, height: 30, rx: 7, fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 2 }, g);
+        elSVG('text', { x: 74, y: 141, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 16, 'font-weight': 800 }, g).textContent = 'Universal indicator';
+
+        makeDraggable(g, {
+          getPos: () => ({ x: ib.x, y: ib.y }),
+          setPos: (x, y) => {
+            if (ib.animating) return;
+            ib.x = clamp(x, 250, 725);
+            ib.y = clamp(y, 14, 495);
+            g.setAttribute('transform', `translate(${ib.x}, ${ib.y})`);
+          },
+          onDrop: () => handleIndicatorBottleDrop(g)
+        });
+      }
+
+      /* ============================================================
+         TAB B: pH PAPER APPARATUS (Spot Plate, Paper Box, Forceps)
+         ============================================================ */
+      function renderSpotPlate(parent) {
+        const sp = state.tabState.spotPlate;
+        const g = elSVG('g', { id: 'spot-plate', transform: `translate(${sp.x}, ${sp.y})` }, parent);
+
+        // White porcelain tray
+        elSVG('rect', {
+          x: 0, y: 12, width: sp.w, height: 158, rx: 16,
+          fill: '#ffffff', stroke: '#475569', 'stroke-width': 3,
+          filter: 'url(#softShadow)'
+        }, g);
+
+        elSVG('text', { x: sp.w / 2, y: 40, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 18, 'font-weight': 800 }, g).textContent = 'Spot plate (Wells 1–5)';
+
+        // 5 recessed wells labelled 1–5
+        state.tabState.wells.forEach((well) => {
+          const lx = well.cx - sp.x;
+          const ly = well.cy - sp.y;
+          const wg = elSVG('g', { id: `well-${well.wellNum}` }, g);
+
+          elSVG('circle', { cx: lx, cy: ly, r: well.r, fill: '#f1f5f9', stroke: '#94a3b8', 'stroke-width': 3 }, wg);
+          elSVG('circle', { cx: lx, cy: ly, r: well.r - 5, fill: '#e2e8f0', stroke: '#cbd5e1', 'stroke-width': 1.5 }, wg);
+
+          // pH paper strip inside well (visible once placed with forceps)
+          elSVG('rect', {
+            id: `well-paper-${well.wellNum}`,
+            x: lx - 22, y: ly - 10, width: 44, height: 20, rx: 3,
+            fill: well.paperColor, stroke: '#b45309', 'stroke-width': 1.5,
+            style: well.hasPaper ? 'display:block;' : 'display:none;'
+          }, wg);
+
+          // Well number label (1–5) + dynamic substance tag once tested
+          elSVG('circle', { cx: lx, cy: ly + 48, r: 13, fill: '#1d4ed8' }, wg);
+          elSVG('text', { x: lx, y: ly + 54, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 17, 'font-weight': 800 }, wg).textContent = String(well.wellNum);
+          elSVG('text', {
+            id: `well-sub-label-${well.wellNum}`,
+            x: lx, y: ly - 40, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 16, 'font-weight': 800
+          }, wg).textContent = well.substanceId ? getSubstance(well.substanceId).labelLines[0] : '';
+        });
+
+        // Clicking/inspecting the spot plate confirms Step 1 (checking wells 1–5)
+        g.style.cursor = 'pointer';
+        g.addEventListener('pointerdown', () => {
+          if (!state.tabState.spotPlateChecked) {
+            state.tabState.spotPlateChecked = true;
+            syncAndRenderSteps();
+            recordAction(true, 'Wells 1–5 on the spot plate checked! Now drag the forceps onto the pH paper box to pick up a strip.', g);
+          }
+        });
+      }
+
+      function renderPaperBox(parent) {
+        const pb = state.tabState.paperBox;
+        const g = elSVG('g', { id: 'paper-box', transform: `translate(${pb.x}, ${pb.y})`, style: 'cursor:pointer;' }, parent);
+
+        // Dispenser box
+        elSVG('rect', { x: 0, y: 18, width: pb.w, height: 78, rx: 10, fill: '#fef3c7', stroke: '#b45309', 'stroke-width': 2.5, filter: 'url(#softShadow)' }, g);
+        // Paper strips peeking out of box
+        elSVG('rect', { x: 24, y: 4, width: 46, height: 20, rx: 2, fill: CONFIG.dryPaperColor, stroke: '#b45309', 'stroke-width': 1.5 }, g);
+        elSVG('rect', { x: 78, y: 7, width: 46, height: 18, rx: 2, fill: '#fcd34d', stroke: '#b45309', 'stroke-width': 1.5 }, g);
+
+        elSVG('rect', { x: 16, y: 40, width: 136, height: 34, rx: 6, fill: '#ffffff', stroke: '#92400e', 'stroke-width': 1.8 }, g);
+        elSVG('text', { x: 84, y: 63, 'text-anchor': 'middle', fill: '#0f172a', 'font-size': 18, 'font-weight': 800 }, g).textContent = 'pH paper';
+
+        // Direct hand touch warning! Students must use forceps, NOT fingers
+        g.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          recordAction(false, 'Do not pick up pH paper with your bare hands! Moisture on fingers can alter pH. Drag the forceps over the pH paper box instead.', g);
+        });
+      }
+
+      function renderForceps(parent) {
+        const f = state.tabState.forceps;
+        const g = elSVG('g', {
+          id: 'forceps',
+          class: 'draggable',
+          transform: `translate(${f.x}, ${f.y})`
+        }, parent);
+
+        elSVG('rect', { x: -24, y: -14, width: 170, height: 94, fill: 'transparent' }, g);
+
+        // Held pH paper strip clamped right inside the forceps tips (Animation #7: moves smoothly with forceps!)
+        elSVG('rect', {
+          id: 'forceps-held-paper',
+          x: -22, y: 21, width: 42, height: 18, rx: 2,
+          fill: CONFIG.dryPaperColor, stroke: '#b45309', 'stroke-width': 2,
+          style: f.holdingPaper ? 'display:block;' : 'display:none;'
+        }, g);
+
+        // Metallic tweezers arms (visibly pinch closer when holding pH paper!)
+        elSVG('path', {
+          id: 'forceps-arms',
+          d: f.holdingPaper
+            ? 'M120,27 L12,21 L10,25 L112,31 L10,37 L12,41 L120,35 C128,34 128,28 120,27 Z'
+            : 'M120,26 L12,12 L10,17 L112,32 L10,47 L12,52 L120,38 C128,36 128,28 120,26 Z',
+          fill: 'url(#metalGrad)', stroke: '#334155', 'stroke-width': 2
+        }, g);
+
+        // Label
+        elSVG('rect', { x: 26, y: 56, width: 88, height: 26, rx: 6, fill: '#1e293b' }, g);
+        elSVG('text', { x: 70, y: 75, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 17, 'font-weight': 700 }, g).textContent = 'Forceps';
+
+        makeDraggable(g, {
+          getPos: () => ({ x: f.x, y: f.y }),
+          setPos: (x, y) => {
+            f.x = clamp(x, 30, 740);
+            f.y = clamp(y, 16, 560);
+            g.setAttribute('transform', `translate(${f.x}, ${f.y})`);
+          },
+          onDrop: () => handleForcepsDrop(g)
+        });
+      }
+
+      /* ============================================================
+         TAB C: pH METER APPARATUS (Meter Body, Cable, Probe, 5 Beakers)
+         ============================================================ */
+      function renderBeakers(parent) {
+        state.tabState.beakers.forEach((b) => {
+          const g = elSVG('g', { id: `beaker-${b.id}`, transform: `translate(${b.x}, ${b.y})` }, parent);
+
+          // Beaker glass outline
+          elSVG('path', {
+            d: 'M16,14 L16,104 C16,112 22,116 30,116 L102,116 C110,116 116,112 116,104 L116,14',
+            fill: '#ffffff', fillOpacity: 0.72, stroke: '#334155', 'stroke-width': 2.5
+          }, g);
+          elSVG('line', { x1: 10, y1: 14, x2: 122, y2: 14, stroke: '#334155', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+
+          // Volume-driven liquid inside beaker (rises slightly when probe immerses! Anim 8)
+          const liq = volumeToLiquidRect(b.volume, b.maxVolume, 113, 88);
+          elSVG('rect', {
+            id: `beaker-liq-${b.id}`,
+            x: 19, y: liq.y.toFixed(1), width: 94, height: liq.height.toFixed(1),
+            rx: 4, fill: b.baseColor, stroke: '#94a3b8', 'stroke-width': 1
+          }, g);
+
+          // Graduation marks
+          [38, 62, 86].forEach(y => {
+            elSVG('line', { x1: 92, y1: y, x2: 112, y2: y, stroke: '#475569', 'stroke-width': 1.8 }, g);
+          });
+
+          // Clear white-bg English label on beaker front
+          elSVG('rect', { x: 2, y: 120, width: 128, height: 46, rx: 7, fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 2 }, g);
+          elSVG('text', { x: 66, y: 140, 'text-anchor': 'middle', fill: '#000000', 'font-size': 16, 'font-weight': 800 }, g).textContent = b.labelLines[0];
+          elSVG('text', { x: 66, y: 159, 'text-anchor': 'middle', fill: '#000000', 'font-size': 16, 'font-weight': 800 }, g).textContent = b.labelLines[1];
+        });
+      }
+
+      function renderPHMeterUnit(parent) {
+        const m = state.tabState.meterUnit;
+        const g = elSVG('g', { id: 'ph-meter-unit', transform: `translate(${m.x}, ${m.y})` }, parent);
+
+        // Meter casing
+        elSVG('rect', { x: 0, y: 0, width: m.w, height: m.h, rx: 16, fill: '#1e293b', stroke: '#0f172a', 'stroke-width': 3, filter: 'url(#softShadow)' }, g);
+        elSVG('text', { x: 18, y: 26, fill: '#94a3b8', 'font-size': 17, 'font-weight': 800 }, g).textContent = 'pH Meter';
+
+        // LCD Screen
+        elSVG('rect', { x: 16, y: 36, width: m.w - 32, height: 64, rx: 8, fill: '#d9f99d', stroke: '#4d7c0f', 'stroke-width': 2.5 }, g);
+        elSVG('text', {
+          id: 'meter-lcd-text',
+          x: m.w / 2, y: 80, 'text-anchor': 'middle',
+          fill: '#14532d', 'font-size': 32, 'font-weight': 900, 'font-family': 'monospace'
+        }, g).textContent = `pH ${m.displayText}`;
+
+        // Status pill ("Standby" / "Stabilising…" / "Stable")
+        elSVG('rect', { id: 'meter-status-bg', x: 16, y: 108, width: m.w - 32, height: 28, rx: 7, fill: '#334155' }, g);
+        elSVG('text', {
+          id: 'meter-status-text',
+          x: m.w / 2, y: 128, 'text-anchor': 'middle',
+          fill: '#ffffff', 'font-size': 17, 'font-weight': 800
+        }, g).textContent = m.status;
+
+        // Dynamic cable path linking Meter Unit to Draggable Probe
+        elSVG('path', {
+          id: 'probe-cable',
+          d: '',
+          fill: 'none',
+          stroke: '#0f172a',
+          'stroke-width': 4.5,
+          'stroke-linecap': 'round'
+        }, parent);
+      }
+
+      function renderPHProbe(parent) {
+        const p = state.tabState.probe;
+        const g = elSVG('g', {
+          id: 'ph-probe',
+          class: 'draggable',
+          transform: `translate(${p.x}, ${p.y})`
+        }, parent);
+
+        elSVG('rect', { x: -16, y: -10, width: 76, height: 148, fill: 'transparent' }, g);
+
+        // Probe handle
+        elSVG('rect', { x: 12, y: 0, width: 22, height: 48, rx: 6, fill: '#0284c7', stroke: '#0c4a6e', 'stroke-width': 2.2 }, g);
+        // Electrode stem
+        elSVG('rect', { x: 17, y: 48, width: 12, height: 56, rx: 3, fill: '#e2e8f0', stroke: '#334155', 'stroke-width': 2 }, g);
+        // Glass sensor bulb tip
+        elSVG('circle', { cx: 23, cy: 108, r: 7, fill: '#38bdf8', stroke: '#0369a1', 'stroke-width': 2 }, g);
+
+        // Label
+        elSVG('rect', { x: -10, y: 118, width: 66, height: 24, rx: 6, fill: '#1e293b' }, g);
+        elSVG('text', { x: 23, y: 136, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 16, 'font-weight': 700 }, g).textContent = 'Probe';
+
+        updateProbeCable();
+
+        makeDraggable(g, {
+          getPos: () => ({ x: p.x, y: p.y }),
+          setPos: (x, y) => {
+            // If lifting probe out of an immersed beaker, restore that beaker's liquid level
+            if (p.immersedBeakerId) {
+              liftProbeFromBeaker();
+            }
+            p.x = clamp(x, 20, 830);
+            p.y = clamp(y, 12, 505);
+            g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+            updateProbeCable();
+          },
+          onDrop: () => handleProbeDrop(g)
+        });
+      }
+
+      function updateProbeCable() {
+        const cable = document.getElementById('probe-cable');
+        if (!cable || state.activeTab !== 'meter') return;
+        const m = state.tabState.meterUnit;
+        const p = state.tabState.probe;
+        const x1 = m.x + m.w - 4;
+        const y1 = m.y + 42;
+        const x2 = p.x + 23;
+        const y2 = p.y + 2;
+        const cx1 = x1 + 45;
+        const cy1 = y1 - 30;
+        const cx2 = x2;
+        const cy2 = Math.min(y1, y2) - 45;
+        cable.setAttribute('d', `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`);
+      }
+
+      /* ============================================================
+         7. UNIVERSAL POINTER-EVENTS DRAG ENGINE (Principle 2)
+         ============================================================ */
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function makeDraggable(el, { getPos, setPos, onDrop }) {
+        let dragging = false;
+        let startSvg = { x: 0, y: 0 };
+        let origPos = { x: 0, y: 0 };
+
+        el.addEventListener('pointerdown', (e) => {
+          if (!state.gogglesOn) {
+            showFeedback('Put on safety goggles first.', 'err');
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          dragging = true;
+          el.classList.add('dragging');
+          // Bring to front within draggable layer
+          if (el.parentNode) el.parentNode.appendChild(el);
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+          startSvg = clientToSVG(e.clientX, e.clientY);
+          origPos = getPos();
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          e.preventDefault();
+          const cur = clientToSVG(e.clientX, e.clientY);
+          setPos(origPos.x + (cur.x - startSvg.x), origPos.y + (cur.y - startSvg.y));
+        });
+
+        function endDrag(e) {
+          if (!dragging) return;
+          dragging = false;
+          el.classList.remove('dragging');
+          try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (onDrop) onDrop();
+        }
+
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+      }
+
+      /* ============================================================
+         8. INTERACTION & HIT-TEST LOGIC (All Scientific Rules)
+         ============================================================ */
+
+      // --- Water Tap Rinse Animation (Principle 11 & Anim 9) ---
+      function triggerWaterTapRinse(toolType, toolEl) {
+        const fx = document.getElementById('water-stream-fx');
+        const tapEl = document.getElementById('water-tap-group');
+        if (fx) fx.style.display = 'block';
+
+        // Animate dripping water droplets falling into sink
+        const t = state.tabState.waterTap;
+        for (let i = 0; i < 4; i++) {
+          spawnDropletAnimation(t.x + 92 + (i % 2 === 0 ? -4 : 4), t.y + 84, t.y + 124, '#38bdf8', i * 180);
+        }
+
+        if (toolType === 'dropper') {
+          const d = state.tabState.dropper;
+          d.volume = 0;
+          d.substanceId = null;
+          d.contaminated = false;
+          d.rinsedSinceUse = true;
+          d.lastUsedSubstanceId = null;
+          const liqRect = document.getElementById('dropper-liq');
+          const r = volumeToLiquidRect(0, d.maxVolume, 110, 62);
+          animateLiquidRect(liqRect, r.y, r.height, 420);
+          const dot = document.getElementById('dropper-dirty-dot');
+          if (dot) dot.style.display = 'none';
+          recordAction(true, 'Dropper rinsed thoroughly under the distilled water tap! It is now clean for the next solution.', tapEl);
+        } else if (toolType === 'probe') {
+          const p = state.tabState.probe;
+          p.rinsed = true;
+          p.hasEverRinsed = true;
+          p.contaminated = false;
+          p.lastSubstanceId = null;
+          syncAndRenderSteps();
+          recordAction(true, 'pH meter probe rinsed cleanly with distilled water! Ready to measure a solution.', tapEl);
+        }
+
+        if (state.rinseTimer) clearTimeout(state.rinseTimer);
+        state.rinseTimer = setTimeout(() => {
+          const fxEl = document.getElementById('water-stream-fx');
+          if (fxEl) fxEl.style.display = 'none';
+        }, 1100);
+      }
+
+      // --- DROPPER DROP LOGIC (Used in Universal Indicator & pH Paper tabs) ---
+      function handleDropperDrop(dropperEl) {
+        const d = state.tabState.dropper;
+        const tipX = d.x + 30;
+        const tipY = d.y + 122;
+
+        // 1. Check Distilled Water Tap Sink hit-test (Principle 11)
+        const wt = state.tabState.waterTap;
+        if (rectHit(tipX, tipY, wt.x - 10, wt.y + 20, 200, 150) || rectHit(d.x + 30, d.y + 60, wt.x - 10, wt.y + 20, 200, 150)) {
+          triggerWaterTapRinse('dropper', dropperEl);
+          return;
+        }
+
+        // 2. Check Waste Beaker hit-test (Only empties liquid; does NOT rinse!)
+        const wb = state.tabState.wasteBeaker;
+        if (rectHit(tipX, tipY, wb.x - 10, wb.y - 25, 130, 145)) {
+          if (d.volume <= 0) {
+            showFeedback('The dropper is already empty. Rinse it under the distilled water tap before changing solutions.', 'info');
+            return;
+          }
+          const drained = d.volume;
+          d.volume = 0;
+          const dRect = document.getElementById('dropper-liq');
+          const dr = volumeToLiquidRect(0, d.maxVolume, 110, 62);
+          animateLiquidRect(dRect, dr.y, dr.height, 360);
+          spawnDropletAnimation(tipX, tipY, wb.y + 70, '#94a3b8', 0);
+          spawnDropletAnimation(tipX, tipY, wb.y + 70, '#94a3b8', 130);
+
+          wb.volume = Math.min(wb.maxVolume, wb.volume + drained);
+          const wbRect = document.getElementById('waste-beaker-liq');
+          const wbr = volumeToLiquidRect(wb.volume, wb.maxVolume, 113, 86);
+          animateLiquidRect(wbRect, wbr.y, wbr.height, 420);
+
+          // Still needs distilled water tap rinsing!
+          d.contaminated = true;
+          d.rinsedSinceUse = false;
+          const dot = document.getElementById('dropper-dirty-dot');
+          if (dot) dot.style.display = 'block';
+          recordAction(true, 'Excess liquid emptied into the waste beaker. Remember to rinse the dropper under the distilled water tap before switching solutions!', document.getElementById('waste-beaker'));
+          return;
+        }
+
+        // 3. Check Reagent Bottles hit-test (Drawing liquid — Anim 1)
+        for (const s of CONFIG.substances) {
+          const b = state.tabState.bottles[s.id];
+          if (rectHit(tipX, tipY, b.x - 10, b.y - 35, 100, 130) || rectHit(d.x + 30, d.y + 70, b.x - 10, b.y - 20, 100, 120)) {
+            // Check cross-contamination before drawing a DIFFERENT solution
+            if (d.lastUsedSubstanceId && d.lastUsedSubstanceId !== s.id && !d.rinsedSinceUse) {
+              recordAction(false, `Cross-contamination! You previously used ${getSubstance(d.lastUsedSubstanceId).name}. Rinse the dropper under the distilled water tap before drawing ${s.name}.`, dropperEl);
+              return;
+            }
+            if (d.volume > 0 && d.substanceId && d.substanceId !== s.id) {
+              recordAction(false, 'Empty and rinse the dropper at the distilled water tap before drawing a different solution!', dropperEl);
+              return;
+            }
+
+            // Draw liquid smoothly: dropper rises, bottle drops slightly
+            const drawAmt = d.maxVolume - d.volume;
+            if (drawAmt <= 0.05) {
+              showFeedback(`Dropper is already full of ${s.name}. Drag it over a ${state.activeTab === 'ui' ? 'test tube' : 'spot plate well'}.`, 'info');
+              return;
+            }
+            d.substanceId = s.id;
+            d.lastUsedSubstanceId = s.id;
+            d.rinsedSinceUse = false;
+            d.contaminated = true;
+            d.volume = d.maxVolume;
+            b.volume = Math.max(8, b.volume - Math.max(1.5, drawAmt));
+
+            const dRect = document.getElementById('dropper-liq');
+            dRect.setAttribute('fill', s.liquidBaseColor);
+            const dr = volumeToLiquidRect(d.volume, d.maxVolume, 110, 62);
+            animateLiquidRect(dRect, dr.y, dr.height, 420);
+
+            const bRect = document.getElementById(`bottle-liq-${s.id}`);
+            const br = volumeToLiquidRect(b.volume, b.maxVolume, 94, 58);
+            animateLiquidRect(bRect, br.y, br.height, 420);
+
+            const dot = document.getElementById('dropper-dirty-dot');
+            if (dot) dot.style.display = 'block';
+
+            recordAction(true, `Drew ${s.name} into the dropper. Drag it over ${state.activeTab === 'ui' ? `Test Tube ${s.code}` : 'any spot plate well containing pH paper'} to dispense.`, document.getElementById(`bottle-${s.id}`));
+            return;
+          }
+        }
+
+        // 4. Tab-specific target dispensing
+        if (state.activeTab === 'ui') {
+          for (const tube of state.tabState.tubes) {
+            if (rectHit(tipX, tipY, tube.x - 16, tube.y - 38, 84, 170)) {
+              dispenseDropperIntoTube(tube, dropperEl, tipX, tipY);
+              return;
+            }
+          }
+        } else if (state.activeTab === 'paper') {
+          // Pick closest overlapping well
+          let bestWell = null;
+          let bestDist = Infinity;
+          for (const well of state.tabState.wells) {
+            const dist = Math.hypot(tipX - well.cx, tipY - well.cy);
+            if ((dist < well.r + 34 || rectHit(tipX, tipY, well.cx - 44, well.cy - 65, 88, 105)) && dist < bestDist) {
+              bestDist = dist;
+              bestWell = well;
+            }
+          }
+          if (bestWell) {
+            dispenseDropperIntoWell(bestWell, dropperEl, tipX, tipY);
+            return;
+          }
+        }
+      }
+
+      // --- TAB A: Dispense into Test Tube (Anims 2 & 13) ---
+      function dispenseDropperIntoTube(tube, dropperEl, tipX, tipY) {
+        const d = state.tabState.dropper;
+        const tubeEl = document.getElementById(`tube-${tube.code}`);
+
+        if (d.volume <= 0 || !d.substanceId) {
+          recordAction(false, 'The dropper is empty! Drag it over a reagent bottle on the left shelf to draw a solution first.', dropperEl);
+          return;
+        }
+
+        // Check if matching substance for labelled tube A–E
+        if (tube.id !== d.substanceId) {
+          const expectedSub = getSubstance(tube.id);
+          const actualSub = getSubstance(d.substanceId);
+          recordAction(false, `Wrong test tube! Test tube ${tube.code} is for ${expectedSub.name}, not ${actualSub.name}. Avoid mixing different solutions!`, tubeEl);
+          return;
+        }
+
+        if (tube.volume >= CONFIG.targets.tubeVolumeCm3) {
+          recordAction(false, `Test tube ${tube.code} already has 2 cm³ of solution. No more solution is needed.`, tubeEl);
+          return;
+        }
+
+        // Dispense 4 smooth animated drops (+0.5 cm³ each = 2.0 cm³ reaching the 2 cm³ mark)
+        const sub = getSubstance(d.substanceId);
+        tube.substanceId = sub.id;
+        tube.displayColor = sub.liquidBaseColor;
+        const dropsToAdd = Math.min(4, Math.round(d.volume / 0.5));
+        const liqEl = document.getElementById(`tube-liq-${tube.code}`);
+        const menEl = document.getElementById(`tube-meniscus-${tube.code}`);
+        liqEl.setAttribute('fill', sub.liquidBaseColor);
+        if (menEl) menEl.setAttribute('fill', CONFIG.blendHex(sub.liquidBaseColor, '#0f172a', 0.18));
+
+        for (let i = 0; i < dropsToAdd; i++) {
+          const delay = i * 160;
+          spawnDropletAnimation(tube.x + 26, Math.min(tipY, tube.y + 4), tube.y + 150, sub.liquidBaseColor, delay);
+          setTimeout(() => {
+            tube.volume = Math.min(tube.maxVolume, +(tube.volume + 0.5).toFixed(2));
+            const r = volumeToLiquidRect(tube.volume, tube.maxVolume, 178, 140);
+            animateLiquidRect(liqEl, r.y, r.height, 260, menEl);
+          }, delay + 140);
+        }
+
+        // Empty dropper smoothly
+        d.volume = Math.max(0, +(d.volume - dropsToAdd * 0.5).toFixed(2));
+        const dRect = document.getElementById('dropper-liq');
+        const dr = volumeToLiquidRect(d.volume, d.maxVolume, 110, 62);
+        animateLiquidRect(dRect, dr.y, dr.height, 420);
+
+        setTimeout(() => {
+          checkUIStepProgress();
+          recordAction(true, `Added 2 cm³ of ${sub.name} into Test Tube ${tube.code} (reached the 2 cm³ mark)! Rinse the dropper at the water tap before switching solutions.`, tubeEl);
+        }, dropsToAdd * 160 + 180);
+      }
+
+      // Smooth invert animation for the Universal Indicator dropping bottle (rotates upside down to drop!)
+      function animateDroppingBottleInvert(onAtBottom, onComplete) {
+        const bodyG = document.getElementById('indicator-bottle-body');
+        if (!bodyG) {
+          if (onAtBottom) onAtBottom();
+          if (onComplete) onComplete();
+          return;
+        }
+        const cx = 72, cy = 58;
+        const downMs = 240;
+        const holdMs = 240;
+        const upMs = 240;
+        const t0 = performance.now();
+        let fired = false;
+
+        function step(now) {
+          const elapsed = now - t0;
+          let angle = 0;
+          if (elapsed < downMs) {
+            const p = elapsed / downMs;
+            angle = 175 * (1 - Math.pow(1 - p, 3));
+          } else if (elapsed < downMs + holdMs) {
+            angle = 175;
+            if (!fired) {
+              fired = true;
+              if (onAtBottom) onAtBottom();
+            }
+          } else if (elapsed < downMs + holdMs + upMs) {
+            const p = (elapsed - downMs - holdMs) / upMs;
+            angle = 175 * (1 - p * p * (3 - 2 * p));
+          } else {
+            bodyG.setAttribute('transform', '');
+            if (onComplete) onComplete();
+            return;
+          }
+          bodyG.setAttribute('transform', `rotate(${angle.toFixed(1)} ${cx} ${cy})`);
+          requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      // --- TAB A: Universal Indicator Dropper Bottle (Invert Anim + Anim 3, 3 drops exact) ---
+      function handleIndicatorBottleDrop(ibEl) {
+        const ib = state.tabState.indicatorBottle;
+        if (ib.animating) return;
+        const centerX = ib.x + 72;
+        const bottomY = ib.y + 116;
+
+        for (const tube of state.tabState.tubes) {
+          if (rectHit(centerX, bottomY, tube.x - 28, tube.y - 75, 108, 175) || rectHit(centerX, ib.y + 58, tube.x - 28, tube.y - 75, 108, 175)) {
+            const tubeEl = document.getElementById(`tube-${tube.code}`);
+            if (tube.volume < CONFIG.targets.tubeVolumeCm3) {
+              recordAction(false, `Add 2 cm³ of solution to Test Tube ${tube.code} first before adding universal indicator.`, tubeEl);
+              return;
+            }
+            if (tube.indicatorDrops >= CONFIG.targets.indicatorDrops) {
+              tube.indicatorDrops++;
+              recordAction(false, `Too much universal indicator in Test Tube ${tube.code}! Only 3 drops are needed—excess indicator can darken or alter the observed colour.`, tubeEl);
+              return;
+            }
+
+            // Align bottle neatly above the tube mouth, invert upside-down, release green drop, then turn upright!
+            ib.animating = true;
+            ib.x = clamp(tube.x - 46, 250, 725);
+            ib.y = clamp(tube.y - 118, 14, 495);
+            ibEl.setAttribute('transform', `translate(${ib.x}, ${ib.y})`);
+
+            animateDroppingBottleInvert(() => {
+              tube.indicatorDrops++;
+              ib.volume = Math.max(6, ib.volume - 0.8);
+              const ibLiq = document.getElementById('indicator-bottle-liq');
+              const ibr = volumeToLiquidRect(ib.volume, ib.maxVolume, 113, 54);
+              animateLiquidRect(ibLiq, ibr.y, ibr.height, 300);
+
+              // Droplet falls directly from inverted pipette nozzle into the tube
+              spawnDropletAnimation(tube.x + 26, tube.y + 6, tube.y + 106, '#16a34a', 0);
+
+              setTimeout(() => {
+                tube.volume = Math.min(tube.maxVolume, +(tube.volume + 0.08).toFixed(2));
+                const liqEl = document.getElementById(`tube-liq-${tube.code}`);
+                const menEl = document.getElementById(`tube-meniscus-${tube.code}`);
+                const r = volumeToLiquidRect(tube.volume, tube.maxVolume, 178, 140);
+                animateLiquidRect(liqEl, r.y, r.height, 260, menEl);
+
+                const indLayer = document.getElementById(`tube-ind-layer-${tube.code}`);
+                const sub = getSubstance(tube.substanceId);
+                const partialColor = CONFIG.blendHex('#16a34a', CONFIG.interpolateColor(CONFIG.uiColorScale, sub.pH), 0.35);
+                indLayer.setAttribute('fill', partialColor);
+                indLayer.setAttribute('y', r.y.toFixed(1));
+                indLayer.setAttribute('height', String(tube.indicatorDrops * 5.5));
+
+                if (tube.indicatorDrops < CONFIG.targets.indicatorDrops) {
+                  const remain = CONFIG.targets.indicatorDrops - tube.indicatorDrops;
+                  checkUIStepProgress();
+                  recordAction(true, `Added drop ${tube.indicatorDrops}/3 of universal indicator to Test Tube ${tube.code}. Drop/tap again to add ${remain} more drop${remain > 1 ? 's' : ''}.`, tubeEl);
+                } else {
+                  const shakeBtn = document.getElementById(`shake-btn-${tube.code}`);
+                  if (shakeBtn) shakeBtn.style.display = 'block';
+                  checkUIStepProgress();
+                  recordAction(true, `3 drops of universal indicator added to Test Tube ${tube.code}! Now shake Test Tube ${tube.code} gently (drag back and forth or tap "Shake").`, tubeEl);
+                }
+              }, 200);
+            }, () => {
+              ib.animating = false;
+            });
+            return;
+          }
+        }
+      }
+
+      // --- TAB A: Shake Test Tube & 1-Second Colour Mix (Anims 3 & 4) ---
+      function triggerTubeShake(tube, tubeEl) {
+        if (tube.volume <= 0 || tube.indicatorDrops <= 0) {
+          recordAction(false, `Add solution and 3 drops of universal indicator to Test Tube ${tube.code} before shaking.`, tubeEl);
+          return;
+        }
+        if (tube.indicatorDrops < CONFIG.targets.indicatorDrops) {
+          recordAction(false, `Test Tube ${tube.code} only has ${tube.indicatorDrops} drop(s) of universal indicator. Add 3 drops before shaking.`, tubeEl);
+          return;
+        }
+        if (tube.mixed) {
+          showFeedback(`Test Tube ${tube.code} is already mixed! Drag it onto the white tile to inspect the colour, or record its pH below.`, 'info');
+          return;
+        }
+
+        const shakeBtn = document.getElementById(`shake-btn-${tube.code}`);
+        if (shakeBtn) shakeBtn.style.display = 'none';
+
+        animateTubeShake(tubeEl, 26, 95, () => {
+          tube.mixed = true;
+          const sub = getSubstance(tube.substanceId);
+          const finalColor = CONFIG.interpolateColor(CONFIG.uiColorScale, sub.pH);
+          const liqEl = document.getElementById(`tube-liq-${tube.code}`);
+          const menEl = document.getElementById(`tube-meniscus-${tube.code}`);
+          const indLayer = document.getElementById(`tube-ind-layer-${tube.code}`);
+          if (indLayer) indLayer.setAttribute('height', '0');
+
+          // Smooth 1.0 second colour transition
+          animateFillColor(liqEl, tube.displayColor, finalColor, 1000, menEl);
+          tube.displayColor = finalColor;
+
+          checkUIStepProgress();
+          recordAction(true, `Test Tube ${tube.code} mixed! Drag Test Tube ${tube.code} onto the white tile to see the true colour clearly, and record the pH in the table.`, tubeEl);
+        });
+      }
+
+      // --- TAB A: Hit-Test Test Tubes Against White Tile (Principles 6 & 10, Anim 5) ---
+      function updateAllTubesWhiteTileStatus() {
+        if (state.activeTab !== 'ui') return;
+        const tile = state.tabState.whiteTile;
+        let anyOnTile = false;
+
+        state.tabState.tubes.forEach((tube) => {
+          const cx = tube.x + 26;
+          const cy = tube.y + 96;
+          const isOn = rectHit(cx, cy, tile.x, tile.y, tile.w, tile.h);
+          const prev = tube.onWhiteTile;
+          tube.onWhiteTile = isOn;
+
+          const bg = document.getElementById(`tube-bg-${tube.code}`);
+          if (bg) bg.setAttribute('opacity', isOn ? '1' : '0');
+
+          if (isOn) {
+            anyOnTile = true;
+            if (tube.mixed && !tube.observedOnTile) {
+              tube.observedOnTile = true;
+              checkUIStepProgress();
+              recordAction(true, `Test Tube ${tube.code} is on the white tile! Compare its true colour against the pH colour chart on the right and record the pH below.`, document.getElementById(`tube-${tube.code}`));
+            } else if (!prev && !tube.mixed) {
+              showFeedback(`Test Tube ${tube.code} is on the white tile, but make sure you add 3 drops of universal indicator and shake it first!`, 'info');
+            }
+          }
+        });
+
+        tile.highlighted = anyOnTile;
+        const tileRect = document.getElementById('white-tile-rect');
+        if (tileRect) {
+          tileRect.classList.toggle('tile-highlight', anyOnTile);
+        }
+      }
+
+      function checkUIStepProgress() {
+        syncAndRenderSteps();
+        if (CONFIG.substances.every(s => state.tabState.records[s.id]?.recorded)) {
+          showAssessmentSection();
+        }
+      }
+
+      // --- TAB B: Forceps Pick-up & Placement (Anim 7 + Contamination Guard) ---
+      function boxesOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      function updateForcepsVisual() {
+        const f = state.tabState.forceps;
+        const heldPaperEl = document.getElementById('forceps-held-paper');
+        const armsEl = document.getElementById('forceps-arms');
+        if (heldPaperEl) heldPaperEl.style.display = f.holdingPaper ? 'block' : 'none';
+        if (armsEl) {
+          armsEl.setAttribute('d', f.holdingPaper
+            ? 'M120,27 L12,21 L10,25 L112,31 L10,37 L12,41 L120,35 C128,34 128,28 120,27 Z'
+            : 'M120,26 L12,12 L10,17 L112,32 L10,47 L12,52 L120,38 C128,36 128,28 120,26 Z');
+        }
+      }
+
+      function handleForcepsDrop(forcepsEl) {
+        const f = state.tabState.forceps;
+        const tipX = f.x + 12;
+        const tipY = f.y + 30;
+        const paperCenterX = f.x - 1;
+        const paperCenterY = f.y + 30;
+
+        // 1. Warn if dipping pH paper into any reagent bottle or waste beaker!
+        if (f.holdingPaper) {
+          for (const s of CONFIG.substances) {
+            const b = state.tabState.bottles[s.id];
+            if (boxesOverlap(f.x - 22, f.y + 8, 50, 44, b.x - 6, b.y - 6, 78, 108)) {
+              recordAction(false, `Never dip pH paper directly into the ${s.name} bottle! It contaminates the solution and dissolves the dye. Place the paper in a spot plate well instead.`, forcepsEl);
+              return;
+            }
+          }
+          const wb = state.tabState.wasteBeaker;
+          if (boxesOverlap(f.x - 22, f.y + 8, 50, 44, wb.x - 6, wb.y - 6, 120, 128)) {
+            recordAction(false, 'Do not dip pH paper into a beaker! Place it into a clean well on the spot plate.', forcepsEl);
+            return;
+          }
+        }
+
+        // 2. Pick up paper from pH paper box (generous bounding-box overlap so grabbing ALWAYS succeeds!)
+        const pb = state.tabState.paperBox;
+        if (boxesOverlap(f.x - 16, f.y - 4, 144, 68, pb.x - 18, pb.y - 18, pb.w + 36, pb.h + 36)) {
+          if (!state.tabState.spotPlateChecked) {
+            state.tabState.spotPlateChecked = true;
+          }
+          if (!f.holdingPaper) {
+            f.holdingPaper = true;
+            updateForcepsVisual();
+            syncAndRenderSteps();
+            recordAction(true, 'Clamped a strip of pH paper with the forceps! Drag it onto any empty well (1–5) on the spot plate.', forcepsEl);
+          } else {
+            showFeedback('You are already holding a pH paper strip. Drag the forceps onto an empty well on the spot plate.', 'info');
+          }
+          return;
+        }
+
+        // 3. Place held paper into closest overlapping spot plate well
+        if (f.holdingPaper) {
+          let targetWell = null;
+          let minDist = Infinity;
+          for (const well of state.tabState.wells) {
+            const dTip = Math.hypot(tipX - well.cx, tipY - well.cy);
+            const dPaper = Math.hypot(paperCenterX - well.cx, paperCenterY - well.cy);
+            const dMin = Math.min(dTip, dPaper);
+            if (dMin < well.r + 36 && dMin < minDist) {
+              minDist = dMin;
+              targetWell = well;
+            }
+          }
+
+          if (targetWell) {
+            const wellEl = document.getElementById(`well-${targetWell.wellNum}`);
+            if (targetWell.hasPaper) {
+              recordAction(false, `Well ${targetWell.wellNum} already has a strip of pH paper. Place it in an empty well.`, wellEl);
+              return;
+            }
+            targetWell.hasPaper = true;
+            f.holdingPaper = false;
+            updateForcepsVisual();
+            const wellPaper = document.getElementById(`well-paper-${targetWell.wellNum}`);
+            if (wellPaper) wellPaper.style.display = 'block';
+
+            if (!state.tabState.spotPlateChecked) {
+              state.tabState.spotPlateChecked = true;
+            }
+            syncAndRenderSteps();
+            if (state.tabState.wells.every(w => w.hasPaper)) {
+              recordAction(true, 'All 5 wells now have pH paper! Next, use the dropper to add 2 drops of each solution onto a pH paper strip (rinse dropper at the tap between solutions).', wellEl);
+            } else {
+              recordAction(true, `Placed pH paper into Well ${targetWell.wellNum}. Continue placing pH paper into the remaining wells.`, wellEl);
+            }
+            return;
+          }
+        }
+      }
+
+      // --- TAB B: Dropper Dispensing 2 Drops onto ANY Spot Plate Well (Anim 2 & 6) ---
+      function dispenseDropperIntoWell(well, dropperEl, tipX, tipY) {
+        const d = state.tabState.dropper;
+        const wellEl = document.getElementById(`well-${well.wellNum}`);
+
+        if (!well.hasPaper) {
+          recordAction(false, `Well ${well.wellNum} has no pH paper yet! Use the forceps to place a pH paper strip into Well ${well.wellNum} first.`, wellEl);
+          return;
+        }
+        if (d.volume <= 0 || !d.substanceId) {
+          recordAction(false, 'The dropper is empty! Draw a solution from a reagent bottle on the left shelf first.', dropperEl);
+          return;
+        }
+
+        // Prevent mixing two DIFFERENT solutions in the same well
+        if (well.substanceId && well.substanceId !== d.substanceId) {
+          const prevSub = getSubstance(well.substanceId);
+          recordAction(false, `Well ${well.wellNum} already contains ${prevSub.name}. Use another clean well with pH paper for a different solution!`, wellEl);
+          return;
+        }
+
+        // Prevent testing the exact same solution twice in two separate wells
+        const alreadyInOtherWell = state.tabState.wells.find(w => w.wellNum !== well.wellNum && w.substanceId === d.substanceId);
+        if (alreadyInOtherWell) {
+          const dupSub = getSubstance(d.substanceId);
+          recordAction(false, `${dupSub.name} has already been tested in Well ${alreadyInOtherWell.wellNum}. Rinse the dropper and test another solution!`, wellEl);
+          return;
+        }
+
+        if (well.drops >= CONFIG.targets.paperDrops) {
+          recordAction(false, `Well ${well.wellNum} already has 2 drops of solution. Avoid flooding the pH paper!`, wellEl);
+          return;
+        }
+
+        // Dispense up to 2 animated drops smoothly in one release so colour changes immediately after 2 drops!
+        const sub = getSubstance(d.substanceId);
+        well.substanceId = sub.id;
+        const subLabel = document.getElementById(`well-sub-label-${well.wellNum}`);
+        if (subLabel) subLabel.textContent = sub.labelLines[0];
+
+        const neededDrops = CONFIG.targets.paperDrops - well.drops;
+        const availDrops = Math.max(1, Math.round(d.volume / 0.5));
+        const dropsNow = Math.min(neededDrops, availDrops);
+
+        for (let i = 0; i < dropsNow; i++) {
+          spawnDropletAnimation(well.cx, Math.min(tipY, well.cy - 20), well.cy, sub.liquidBaseColor, i * 200);
+        }
+
+        well.drops += dropsNow;
+        d.volume = Math.max(0, +(d.volume - dropsNow * 0.5).toFixed(2));
+        const dRect = document.getElementById('dropper-liq');
+        const dr = volumeToLiquidRect(d.volume, d.maxVolume, 110, 62);
+        animateLiquidRect(dRect, dr.y, dr.height, 360);
+
+        setTimeout(() => {
+          if (well.drops < CONFIG.targets.paperDrops) {
+            recordAction(true, `Added ${well.drops}/2 drop of ${sub.name} to Well ${well.wellNum}. Add 1 more drop to wet the pH paper evenly.`, wellEl);
+          } else {
+            // Smooth 1.0s pH paper colour change (Anim 6)
+            const targetColor = CONFIG.interpolateColor(CONFIG.paperColorScale, sub.pH);
+            const paperEl = document.getElementById(`well-paper-${well.wellNum}`);
+            animateFillColor(paperEl, well.paperColor, targetColor, 1000);
+            well.paperColor = targetColor;
+            well.colourDeveloped = true;
+
+            syncAndRenderSteps();
+            recordAction(true, `2 drops of ${sub.name} added to Well ${well.wellNum}! Observe the colour change, match with the pH colour chart, and record pH. Rinse the dropper before the next solution!`, wellEl);
+          }
+        }, (dropsNow - 1) * 200 + 240);
+      }
+
+      // --- TAB C: pH Meter Probe Drop, Immersion & Stabilisation (Anim 8 & 9) ---
+      function liftProbeFromBeaker() {
+        const p = state.tabState.probe;
+        if (!p.immersedBeakerId) return;
+        const b = state.tabState.beakers.find(item => item.id === p.immersedBeakerId);
+        if (b) {
+          b.volume = b.baseVolume;
+          const liqEl = document.getElementById(`beaker-liq-${b.id}`);
+          const r = volumeToLiquidRect(b.volume, b.maxVolume, 113, 88);
+          animateLiquidRect(liqEl, r.y, r.height, 350);
+        }
+        p.immersedBeakerId = null;
+        p.stableReading = null;
+        if (state.meterTimer) {
+          clearInterval(state.meterTimer);
+          state.meterTimer = null;
+        }
+        updateMeterDisplay('--.--', 'Standby', '#334155');
+      }
+
+      function updateMeterDisplay(readingText, statusText, statusBg) {
+        const lcd = document.getElementById('meter-lcd-text');
+        const stTxt = document.getElementById('meter-status-text');
+        const stBg = document.getElementById('meter-status-bg');
+        if (lcd) lcd.textContent = `pH ${readingText}`;
+        if (stTxt) stTxt.textContent = statusText;
+        if (stBg) stBg.setAttribute('fill', statusBg);
+      }
+
+      function handleProbeDrop(probeEl) {
+        const p = state.tabState.probe;
+        const tipX = p.x + 23;
+        const tipY = p.y + 108;
+
+        // 1. Check Distilled Water Tap Sink hit-test (Principle 11)
+        const wt = state.tabState.waterTap;
+        if (rectHit(tipX, tipY, wt.x - 10, wt.y + 20, 200, 150) || rectHit(p.x + 23, p.y + 60, wt.x - 10, wt.y + 20, 200, 150)) {
+          triggerWaterTapRinse('probe', probeEl);
+          return;
+        }
+
+        // 2. Warn if trying to dip probe into left shelf reagent bottles
+        for (const s of CONFIG.substances) {
+          const b = state.tabState.bottles[s.id];
+          if (rectHit(tipX, tipY, b.x - 10, b.y - 10, 100, 115)) {
+            recordAction(false, 'Do not dip the pH probe into stock reagent bottles! Use the labelled beakers on the bench to prevent contaminating the stock solutions.', probeEl);
+            return;
+          }
+        }
+
+        // 3. Check 5 Substance Beakers on the bench
+        for (const beaker of state.tabState.beakers) {
+          if (rectHit(tipX, tipY, beaker.x, beaker.y - 35, beaker.w, beaker.h + 15)) {
+            const beakerEl = document.getElementById(`beaker-${beaker.id}`);
+
+            // Must rinse before first use
+            if (!p.rinsed && !p.lastSubstanceId) {
+              recordAction(false, 'Rinse the pH meter probe under the distilled water tap first before taking your first measurement!', probeEl);
+              return;
+            }
+
+            // Cross-contamination check when switching solutions without rinsing
+            const isContaminated = (p.lastSubstanceId && p.lastSubstanceId !== beaker.id && !p.rinsed);
+
+            // Smooth immersion: position probe inside beaker & raise liquid level slightly (Anim 8)
+            p.x = beaker.x + 43;
+            p.y = beaker.y - 12;
+            probeEl.setAttribute('transform', `translate(${p.x}, ${p.y})`);
+            updateProbeCable();
+            p.immersedBeakerId = beaker.id;
+
+            beaker.volume = beaker.baseVolume + 5;
+            const liqEl = document.getElementById(`beaker-liq-${beaker.id}`);
+            const r = volumeToLiquidRect(beaker.volume, beaker.maxVolume, 113, 88);
+            animateLiquidRect(liqEl, r.y, r.height, 400);
+
+            const sub = getSubstance(beaker.id);
+
+            if (isContaminated) {
+              const prevSub = getSubstance(p.lastSubstanceId);
+              const skewedPH = +(sub.pH * 0.72 + prevSub.pH * 0.28).toFixed(2);
+              updateMeterDisplay(skewedPH.toFixed(2), 'Contaminated!', '#b91c1c');
+              recordAction(false, `Cross-contamination! You moved the probe from ${prevSub.name} to ${sub.name} without rinsing. The reading (${skewedPH.toFixed(2)}) is inaccurate—rinse under the distilled water tap first!`, beakerEl);
+              return;
+            }
+
+            // Clean measurement -> Stabilising… for ~2.4s then Stable (Anim 8)
+            p.lastSubstanceId = beaker.id;
+            p.rinsed = false;
+            p.hasEverImmersed = true;
+            p.contaminated = true;
+            syncAndRenderSteps();
+
+            const errOffset = (Math.random() * 2 - 1) * CONFIG.meterError;
+            const finalVal = +(sub.pH + errOffset).toFixed(2);
+
+            let ticks = 0;
+            const maxTicks = 12; // 12 * 200ms = 2.4s
+            updateMeterDisplay((sub.pH + (Math.random() - 0.5) * 1.4).toFixed(2), 'Stabilising…', '#d97706');
+            const obsSpanLive = document.getElementById(`meter-obs-${sub.id}`);
+            if (obsSpanLive && !state.tabState.records[sub.id]?.recorded) {
+              obsSpanLive.textContent = 'Stabilising…';
+              obsSpanLive.style.color = '#b45309';
+            }
+            showFeedback(`Probe immersed in ${sub.name}. Reading is stabilising… please wait.`, 'info');
+
+            if (state.meterTimer) clearInterval(state.meterTimer);
+            state.meterTimer = setInterval(() => {
+              ticks++;
+              if (ticks < maxTicks) {
+                const spread = (1 - ticks / maxTicks) * 0.9;
+                const jitter = sub.pH + (Math.random() * 2 - 1) * spread;
+                updateMeterDisplay(Math.max(0, Math.min(14, jitter)).toFixed(2), 'Stabilising…', '#d97706');
+              } else {
+                clearInterval(state.meterTimer);
+                state.meterTimer = null;
+                p.stableReading = finalVal;
+                p.measuredClean[sub.id] = finalVal;
+                updateMeterDisplay(finalVal.toFixed(2), 'Stable', '#15803d');
+                // Show Stable reading right in the Results Table row without resetting any typed inputs!
+                const obsSpan = document.getElementById(`meter-obs-${sub.id}`);
+                if (obsSpan && !state.tabState.records[sub.id]?.recorded) {
+                  obsSpan.textContent = `pH ${finalVal.toFixed(2)} (Stable)`;
+                  obsSpan.style.color = '#15803d';
+                }
+                syncAndRenderSteps();
+                recordAction(true, `Reading stabilised at pH ${finalVal.toFixed(2)} for ${sub.name}! Record this value in the Results Table below, then rinse the probe before the next beaker.`, beakerEl);
+              }
+            }, 200);
+            return;
+          }
+        }
+      }
+
+      /* ============================================================
+         9. RESULTS TABLE & VALIDATION (Preserves All Draft Inputs!)
+         ============================================================ */
+      function showInlineTableFeedback(msg, kind = 'err') {
+        const el = document.getElementById('results-inline-msg');
+        if (!el) return;
+        if (!msg) {
+          el.className = 'results-inline-msg';
+          el.textContent = '';
+          return;
+        }
+        el.textContent = msg;
+        el.className = `results-inline-msg show ${kind}`;
+      }
+
+      function highlightFieldError(el) {
+        if (!el) return;
+        el.classList.remove('field-error');
+        void el.offsetWidth;
+        el.classList.add('field-error');
+        setTimeout(() => el.classList.remove('field-error'), 1200);
+      }
+
+      function renderResultsTable() {
+        const tbody = document.getElementById('results-tbody');
+        const tabLabel = document.getElementById('results-tab-label');
+        const colObs = document.getElementById('col-obs-header');
+
+        const names = { ui: 'Universal Indicator', paper: 'pH Paper', meter: 'pH Meter' };
+        tabLabel.textContent = names[state.activeTab];
+        colObs.textContent = state.activeTab === 'meter' ? 'Meter Reading' : 'Observed Colour';
+
+        tbody.innerHTML = '';
+
+        CONFIG.substances.forEach((s) => {
+          const rec = state.tabState.records[s.id] || {};
+          const draft = state.tabState.drafts[s.id] || {};
+          const curObs = rec.recorded ? rec.obs : (draft.obs || '');
+          const curPh = rec.recorded ? rec.ph : (draft.ph || '');
+          const curType = rec.recorded ? rec.type : (draft.type || '');
+
+          const tr = document.createElement('tr');
+          if (rec.recorded) tr.className = 'recorded';
+
+          const codePrefix = state.activeTab === 'ui' ? `${s.code}: ` : '';
+
+          // Observation column
+          let obsCellHTML = '';
+          if (state.activeTab === 'meter') {
+            const cleanVal = state.tabState.probe.measuredClean[s.id];
+            const meterLabel = rec.recorded
+              ? `pH ${rec.obs}`
+              : (cleanVal !== undefined ? `pH ${cleanVal.toFixed(2)} (Stable)` : 'Measure with probe');
+            const meterColor = (rec.recorded || cleanVal !== undefined) ? '#15803d' : '#475569';
+            obsCellHTML = `<span id="meter-obs-${s.id}" style="font-weight:700; color:${meterColor};">${meterLabel}</span>`;
+          } else {
+            const list = state.activeTab === 'ui' ? CONFIG.colourChoicesUI : CONFIG.colourChoicesPaper;
+            const opts = ['<option value="">Select colour</option>']
+              .concat(list.map(c => `<option value="${c}" ${curObs === c ? 'selected' : ''}>${c}</option>`)).join('');
+            obsCellHTML = `<select class="form-select" id="obs-${s.id}" ${rec.recorded ? 'disabled' : ''}>${opts}</select>`;
+          }
+
+          // pH value column
+          let phCellHTML = '';
+          if (state.activeTab === 'meter') {
+            phCellHTML = `<input type="number" step="0.01" min="0" max="14" placeholder="e.g. 7.00" class="form-input" id="ph-${s.id}" value="${curPh}" ${rec.recorded ? 'disabled' : ''} />`;
+          } else {
+            const pOpts = ['<option value="">Select pH</option>']
+              .concat(CONFIG.phChoices.map(p => `<option value="${p}" ${String(curPh) === String(p) ? 'selected' : ''}>${p}</option>`)).join('');
+            phCellHTML = `<select class="form-select" id="ph-${s.id}" ${rec.recorded ? 'disabled' : ''}>${pOpts}</select>`;
+          }
+
+          // Classification column
+          const typeOpts = ['<option value="">Select type</option>', 'Acidic', 'Neutral', 'Alkaline']
+            .map((t, i) => i === 0 ? t : `<option value="${t}" ${curType === t ? 'selected' : ''}>${t}</option>`).join('');
+
+          tr.innerHTML = `
+            <td style="font-weight:700;">${codePrefix}${s.name}</td>
+            <td>${obsCellHTML}</td>
+            <td>${phCellHTML}</td>
+            <td><select class="form-select" id="type-${s.id}" ${rec.recorded ? 'disabled' : ''}>${typeOpts}</select></td>
+            <td>
+              ${rec.recorded
+                ? '<span style="color:#15803d; font-weight:800;">&#10003; Saved</span>'
+                : `<button type="button" class="btn btn-primary" data-record-id="${s.id}">Record</button>`}
+            </td>
+          `;
+          tbody.appendChild(tr);
+
+          // Persist every draft edit immediately so pre-filled values are NEVER lost when recording another row!
+          if (!rec.recorded) {
+            const obsEl = tr.querySelector(`#obs-${s.id}`);
+            const phEl = tr.querySelector(`#ph-${s.id}`);
+            const typeEl = tr.querySelector(`#type-${s.id}`);
+            const saveDraft = () => {
+              state.tabState.drafts[s.id] = {
+                obs: obsEl ? obsEl.value : '',
+                ph: phEl ? phEl.value : '',
+                type: typeEl ? typeEl.value : ''
+              };
+            };
+            if (obsEl) obsEl.addEventListener('change', saveDraft);
+            if (phEl) {
+              phEl.addEventListener('input', saveDraft);
+              phEl.addEventListener('change', saveDraft);
+            }
+            if (typeEl) typeEl.addEventListener('change', saveDraft);
+          }
+        });
+
+        // Attach record button handlers
+        tbody.querySelectorAll('button[data-record-id]').forEach((btn) => {
+          btn.addEventListener('click', () => handleRecordSubstance(btn.dataset.recordId));
+        });
+
+        updateResultsProgress();
+      }
+
+      function updateResultsProgress() {
+        const count = CONFIG.substances.filter(s => state.tabState.records[s.id]?.recorded).length;
+        document.getElementById('results-progress').textContent = `${count} / ${CONFIG.substances.length} recorded`;
+      }
+
+      function handleRecordSubstance(subId) {
+        if (!state.gogglesOn) {
+          showFeedback('Put on safety goggles first.', 'err');
+          showInlineTableFeedback('Put on safety goggles first before recording results.', 'err');
+          return;
+        }
+        const sub = getSubstance(subId);
+        const obsEl = document.getElementById(`obs-${subId}`);
+        const phEl = document.getElementById(`ph-${subId}`);
+        const typeEl = document.getElementById(`type-${subId}`);
+        const phValRaw = phEl ? phEl.value.trim() : '';
+        const typeVal = typeEl ? typeEl.value : '';
+        const obsVal = state.activeTab === 'meter' ? phValRaw : (obsEl ? obsEl.value : '');
+
+        // Save latest draft before validation
+        state.tabState.drafts[subId] = { obs: obsVal, ph: phValRaw, type: typeVal };
+
+        // 1. Verify actual lab experiment steps first!
+        let uiTileTip = '';
+        if (state.activeTab === 'ui') {
+          const tube = state.tabState.tubes.find(t => t.id === subId);
+          const tubeEl = document.getElementById(`tube-${tube.code}`);
+          if (tube.volume < CONFIG.targets.tubeVolumeCm3) {
+            const msg = `Add 2 cm³ of ${sub.name} to Test Tube ${tube.code} before recording.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg, tubeEl);
+            return;
+          }
+          if (tube.indicatorDrops < CONFIG.targets.indicatorDrops) {
+            const msg = `Add 3 drops of universal indicator to Test Tube ${tube.code} first.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg, tubeEl);
+            return;
+          }
+          if (!tube.mixed) {
+            const msg = `Shake Test Tube ${tube.code} first so the indicator mixes completely.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg, tubeEl);
+            return;
+          }
+          // Do NOT block recording if test tube is not currently sitting on the white tile
+          if (!tube.observedOnTile) {
+            uiTileTip = ' (Tip: Drag the tube onto the white tile to inspect colours even more clearly.)';
+          }
+        } else if (state.activeTab === 'paper') {
+          const well = state.tabState.wells.find(w => w.substanceId === subId);
+          if (!well || !well.colourDeveloped) {
+            const msg = `Place pH paper into a spot plate well and add 2 drops of ${sub.name} before recording.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg, document.getElementById('spot-plate'));
+            return;
+          }
+        } else if (state.activeTab === 'meter') {
+          const p = state.tabState.probe;
+          if (p.measuredClean[subId] === undefined) {
+            const msg = p.immersedBeakerId === subId
+              ? `Wait until the pH meter reading for ${sub.name} finishes "Stabilising…" and shows "Stable" before clicking Record.`
+              : `Rinse the pH probe under the water tap, immerse it into the ${sub.name} beaker, and wait until the reading shows "Stable" first.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg, document.getElementById(`beaker-${subId}`));
+            return;
+          }
+        }
+
+        // 2. Validate student inputs with clear inline highlighting right on the row!
+        if (!obsVal || !phValRaw || !typeVal) {
+          if (obsEl && !obsVal) highlightFieldError(obsEl);
+          if (phEl && !phValRaw) highlightFieldError(phEl);
+          if (typeEl && !typeVal) highlightFieldError(typeEl);
+          const msg = `Please complete all fields for ${sub.name} (${state.activeTab === 'meter' ? 'pH Value and Acidic/Neutral/Alkaline' : 'Observed Colour, pH Value, and Acidic/Neutral/Alkaline'}) before clicking Record.`;
+          showInlineTableFeedback(msg, 'err');
+          showFeedback(msg, 'err');
+          return;
+        }
+
+        const phNum = parseFloat(phValRaw);
+        const expectedType = CONFIG.classifyPH(sub.pH);
+
+        if (state.activeTab === 'ui' || state.activeTab === 'paper') {
+          const tol = state.activeTab === 'ui' ? CONFIG.uiPhTolerance : CONFIG.paperPhTolerance;
+          const expectedCol = state.activeTab === 'ui' ? sub.uiColourName : sub.paperColourName;
+          if (Number.isNaN(phNum) || Math.abs(phNum - sub.pH) > tol) {
+            highlightFieldError(phEl);
+            const msg = `Your pH value (${phValRaw}) does not match the colour of ${sub.name}. Compare closely with the pH colour chart on the right!`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg);
+            return;
+          }
+          const colOk = obsVal.toLowerCase().includes(expectedCol.split('-')[0].toLowerCase()) || expectedCol.toLowerCase().includes(obsVal.split('-')[0].toLowerCase());
+          if (!colOk) {
+            highlightFieldError(obsEl);
+            const msg = `Look carefully at the colour for ${sub.name} — it is closer to ${expectedCol}.`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg);
+            return;
+          }
+        } else {
+          const measured = state.tabState.probe.measuredClean[subId];
+          if (Number.isNaN(phNum) || Math.abs(phNum - measured) > CONFIG.meterPhTolerance) {
+            highlightFieldError(phEl);
+            const msg = `Enter the Stable reading shown on the pH meter for ${sub.name} (pH ${measured.toFixed(2)}).`;
+            showInlineTableFeedback(msg, 'err');
+            recordAction(false, msg);
+            return;
+          }
+        }
+
+        if (typeVal !== expectedType) {
+          highlightFieldError(typeEl);
+          const msg = `Check the acid-alkali rule! pH < 7 is Acidic, pH = 7 is Neutral, and pH > 7 is Alkaline. ${sub.name} has pH ${sub.pH}.`;
+          showInlineTableFeedback(msg, 'err');
+          recordAction(false, msg);
+          return;
+        }
+
+        // Save valid record while keeping ALL other rows' pre-filled drafts intact!
+        state.tabState.records[subId] = {
+          recorded: true,
+          obs: state.activeTab === 'meter' ? phNum.toFixed(2) : obsVal,
+          ph: state.activeTab === 'meter' ? phNum.toFixed(2) : phValRaw,
+          type: typeVal
+        };
+        delete state.tabState.drafts[subId];
+
+        renderResultsTable();
+        syncAndRenderSteps();
+
+        const recordedCount = CONFIG.substances.filter(s => state.tabState.records[s.id]?.recorded).length;
+        if (recordedCount === CONFIG.substances.length) {
+          showAssessmentSection();
+        }
+
+        const okMsg = `Correct! Recorded ${sub.name}: pH ${state.tabState.records[subId].ph} (${expectedType}).${uiTileTip}`;
+        showInlineTableFeedback(okMsg, 'ok');
+        recordAction(true, okMsg);
+      }
+
+      /* ============================================================
+         10. ASSESSMENT: ACCURACY SUMMARY, 3 MCQs & COMPARISON TABLE
+         ============================================================ */
+      function showAssessmentSection() {
+        const card = document.getElementById('assessment-card');
+        card.classList.add('visible');
+        document.getElementById('toggle-quiz-btn').style.display = 'inline-block';
+
+        const acc = state.totalActions === 0 ? 100 : Math.round((state.correctActions / state.totalActions) * 100);
+        document.getElementById('summary-banner').innerHTML = `
+          <span>Step accuracy: <strong style="color:#15803d;">${acc}%</strong> (${state.correctActions} / ${state.totalActions} correct actions)</span>
+          <span>|</span>
+          <span>Total errors: <strong style="color:#b91c1c;">${state.errors}</strong></span>
+        `;
+
+        renderQuiz();
+        renderComparisonTable();
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function renderQuiz() {
+        const container = document.getElementById('quiz-container');
+        container.innerHTML = '';
+
+        CONFIG.quiz.forEach((item, qIdx) => {
+          const box = document.createElement('div');
+          box.className = 'quiz-item';
+
+          const answered = state.quizAnswered[qIdx];
+          let optsHTML = '';
+          item.options.forEach((opt, oIdx) => {
+            let cls = 'quiz-opt-btn';
+            if (answered !== undefined) {
+              if (oIdx === item.answerIndex) cls += ' correct';
+              else if (oIdx === answered) cls += ' wrong';
+            }
+            optsHTML += `<button class="${cls}" data-q="${qIdx}" data-o="${oIdx}" ${answered !== undefined ? 'disabled' : ''}>${String.fromCharCode(65 + oIdx)}. ${opt}</button>`;
+          });
+
+          const isCorrect = answered === item.answerIndex;
+          const expClass = answered !== undefined ? `quiz-explain show ${isCorrect ? 'ok' : 'err'}` : 'quiz-explain';
+          const expPrefix = answered !== undefined ? (isCorrect ? 'Correct! ' : 'Not quite. ') : '';
+
+          box.innerHTML = `
+            <p class="quiz-q">${item.q}</p>
+            <div class="quiz-options">${optsHTML}</div>
+            <div class="${expClass}">${expPrefix}${item.explanation}</div>
+          `;
+          container.appendChild(box);
+        });
+
+        container.querySelectorAll('.quiz-opt-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const q = Number(btn.dataset.q);
+            const o = Number(btn.dataset.o);
+            state.quizAnswered[q] = o;
+            renderQuiz();
+            updateQuizScore();
+          });
+        });
+
+        updateQuizScore();
+      }
+
+      function updateQuizScore() {
+        const answeredCount = Object.keys(state.quizAnswered).length;
+        const scoreBox = document.getElementById('quiz-score-box');
+        if (answeredCount === CONFIG.quiz.length) {
+          let score = 0;
+          CONFIG.quiz.forEach((item, idx) => {
+            if (state.quizAnswered[idx] === item.answerIndex) score++;
+          });
+          scoreBox.style.display = 'flex';
+          scoreBox.innerHTML = `<span>Quiz Score: <strong>${score} / ${CONFIG.quiz.length}</strong> — Well done! Review the comparison table below.</span>`;
+        } else {
+          scoreBox.style.display = 'none';
+        }
+      }
+
+      function renderComparisonTable() {
+        const tbl = document.getElementById('compare-table');
+        tbl.innerHTML = `
+          <thead>
+            <tr>
+              <th>Apparatus</th>
+              <th>Accuracy / Precision</th>
+              <th>Advantages</th>
+              <th>Limitations</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${CONFIG.comparison.map(row => `
+              <tr>
+                <td style="font-weight:800;">${row.apparatus}</td>
+                <td>${row.precision}</td>
+                <td>${row.advantages}</td>
+                <td>${row.limitations}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        `;
+      }
+
+      /* ============================================================
+         11. TAB SWITCHING, RESTART & INITIALISATION
+         ============================================================ */
+      function switchTab(newTab) {
+        if (state.meterTimer) { clearInterval(state.meterTimer); state.meterTimer = null; }
+        if (state.rinseTimer) { clearTimeout(state.rinseTimer); state.rinseTimer = null; }
+        state.activeAnimations.forEach((id) => cancelAnimationFrame(id));
+        state.activeAnimations.clear();
+
+        state.activeTab = newTab;
+        // Preserve safety goggles state across tabs, reset experiment state
+        state.tabState = createTabState(newTab);
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === newTab;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        document.getElementById('assessment-card').classList.remove('visible');
+        showInlineTableFeedback('');
+        renderLabSVG();
+
+        if (!state.gogglesOn) {
+          showFeedback('Put on safety goggles first by dragging them onto the student\'s head at the top right.', 'err');
+        } else {
+          const intro = {
+            ui: 'Universal Indicator Lab ready! Draw 2 cm³ of each solution into test tubes A–E, rinsing the dropper at the water tap between solutions.',
+            paper: 'pH Paper Lab ready! Check wells 1–5 on the spot plate, then drag the forceps to the pH paper box to place strips into the wells.',
+            meter: 'pH Meter Lab ready! First drag the pH probe under the distilled water tap to rinse it before measuring.'
+          };
+          showFeedback(intro[newTab], 'info');
+        }
+      }
+
+      function fullRestart() {
+        if (state.meterTimer) { clearInterval(state.meterTimer); state.meterTimer = null; }
+        if (state.rinseTimer) { clearTimeout(state.rinseTimer); state.rinseTimer = null; }
+        state.activeAnimations.forEach((id) => cancelAnimationFrame(id));
+        state.activeAnimations.clear();
+
+        state.correctActions = 0;
+        state.totalActions = 0;
+        state.errors = 0;
+        state.quizAnswered = {};
+        resetGogglesVisual();
+        updateMetricsUI();
+
+        document.getElementById('toggle-quiz-btn').style.display = 'none';
+        document.getElementById('assessment-card').classList.remove('visible');
+        showInlineTableFeedback('');
+        state.tabState = createTabState(state.activeTab);
+        renderLabSVG();
+        showFeedback('Experiment restarted! Put on safety goggles first by dragging them onto the student\'s head.', 'info');
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        try {
+          state.tabState = createTabState('ui');
+          renderPermanentPHChart();
+          initGogglesSystem();
+          renderLabSVG();
+          updateMetricsUI();
+
+          document.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+          });
+
+          document.getElementById('restart-btn').addEventListener('click', fullRestart);
+
+          document.getElementById('toggle-quiz-btn').addEventListener('click', () => {
+            const card = document.getElementById('assessment-card');
+            card.classList.toggle('visible');
+            if (card.classList.contains('visible')) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          });
+        } catch (err) {
+          console.error('Lab initialization error:', err);
+          showFeedback('An unexpected error occurred while starting the simulator. Please click Restart.', 'err');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
